@@ -146,24 +146,25 @@ in which all other dependencies will be installed.
 ## Building packages
 
 The top level of the checked-out repository or unpacked source code archive contains scripts to build the packages.
-These create a virtual environment, if not already present, and then use `tox`, to build the packages in dedicated virtual environments.
+These create a virtual environment, if not already present, and then use `tox`, to build the packages in a dedicated virtual environments.
 
-Building the packages first 
-- calls the Qt UI file compiler to generate GUI classes from the included `.ui`-files,
-- builds importable locale files using the Qt locale compiler
-- compiles locales and the icon theme into an importable module using the Qt resource compiler
+Building the packages 
+1. calls the Qt UI file compiler to generate GUI classes from the included `.ui`-files,
+2. builds importable, binary locale files using the Qt locale compiler from the included XML files,
+3. compiles locales and the icon theme into an importable module using the Qt resource compiler.
+4. On Windows, it also converts the application icon into a format usable as a Windows application icon.
 
-The exact steps can be seen by inspecting `tox.ini`
+The exact steps can be seen by inspecting the `[tool.tox.env_pkg_base]` and `[tool.tox.env.package_cx_freeze]` tox environments defined in `pyproject.toml`. 
 
 It then bundles that up with the source code into an installable Python Wheel, and, if run on Windows,
-the installable MSI package. Built artifacts are placed in the `dist` directory.
+the installable MSI package. Built artifacts are placed in the `dist` directory within the project root directory.
 
 ## Installing from a source checkout
 
 Because the package contains compiled data that must be built before installation,
 the source checkout is not directly installable via `pip install .`. 
 
-You first must build an installable package (see above), and then install the generated Python Wheel using `pip` or better yet using `pipx`.
+You first *must* build an installable package (see above), and then install the generated Python Wheel using `pip`, or better yet, using `pipx`.
 The compiled data is cross-platform, so a built wheel will install on any operating system and compatible Python version.
 
 ## Usage
@@ -171,23 +172,31 @@ The compiled data is cross-platform, so a built wheel will install on any operat
 On Linux/macOS, execute `mtg-proxy-printer` to start the GUI. The Windows MSI package places a starter in the Start menu.
 
 At first start and at somewhat regular intervals, MTGProxyPrinter requires downloading the MTG card data
-from the Scryfall API. This dataset containing the information about the available 400k+ printings
+from the Scryfall API. This dataset containing the information about the available 500k+ printings
 is roughly 250-300 MiB large.
 
 When starting, an empty document is created. You can add any number of pages, if you need more than one page to print.
-The left-most panel in the main window shows an overview over all pages with a summary of what is on each page.
-Click on a page to show it’s content in detail and select it for editing.
-The top-right area is used to find cards by name or set and add them to the current page.
-Below is a preview rendering of the current page, and a table with details about the cards in the opened page.
-You can select images and remove them, if you accidentally added the wrong cards. 
-Double-clicking table cells allows re-selecting printings, or editing data of custom cards.
+
+By default, the interface consists of four columns:
+1. The page list overview. It shows the names of cards on each page. Clicking on a page shows it's content in detail.
+   You can re-order pages using drag&drop.
+2. The hierarchical card search.
+   1. First select the desired card language. The default language can be set in the application settings.
+   2. The card names below can be filtered using the filter field. The filter is case-insensitive and looks anywhere    in the card names. Use `*` as a wildcard. 
+   3. When the desired card is selected, select the desired set, and then the printing within the set.
+   4. Set the desired number of copies and confirm.
+   5. The card image gets downloaded and the set number of copies are added to the document, if possible on the current page.
+   
+   When a card is selected, the application automatically pre-selects a printing based on the printing preferences set in the application settings. The defaults discourage choosing low-quality images, but are otherwise neutral. Set them to match your preferences. 
+3. A table showing a detailed listing of the cards on the current page. Double click table cells to switch printings of cards.
+4. A rendering of the current page.
 
 If you don’t want to use the built-in card search, MTGProxyPrinter can import deck lists from disk and from a set of
 card database websites. The import wizard is available from the File menu in the main window. After loading the list,
 the cards are presented in a table, where you can re-select printings, remove cards,
 and one-click remove all basic lands, before finishing the import.
 
-You can save and load documents to continue working on your documents later and create PDF documents for printing.
+You can save and load documents to continue working on your documents later and create PDF documents for export.
 
 
 ### Important note about printing with PDF documents
