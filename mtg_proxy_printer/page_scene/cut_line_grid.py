@@ -18,9 +18,7 @@ from PySide6.QtCore import Slot, QPersistentModelIndex, Qt
 from PySide6.QtWidgets import QGraphicsObject, QGraphicsItem, QGraphicsLineItem, QApplication, QGraphicsItemGroup
 from PySide6.QtGui import QPen, QPalette, QColorConstants
 
-if typing.TYPE_CHECKING:
-    from mtg_proxy_printer.page_scene.page_scene import RenderMode
-
+from mtg_proxy_printer.page_scene.enums import RenderMode
 from mtg_proxy_printer.model.document import Document
 from mtg_proxy_printer.model.page_layout import PageLayoutSettings
 from mtg_proxy_printer.page_scene.items import RenderLayers
@@ -45,7 +43,7 @@ class CutLineGridItem(QGraphicsItemGroup, QGraphicsObject):
     on the scene as a whole without exposing line ends.
     """
 
-    def __init__(self, /, document: Document, page_type: PageType, render_mode: "RenderMode",
+    def __init__(self, /, document: Document, page_type: PageType, render_mode: RenderMode,
                  parent: QGraphicsItem | None = None, **kwargs):
         super().__init__(parent, **kwargs)
         self.page_type = page_type
@@ -131,8 +129,6 @@ class CutLineGridItem(QGraphicsItemGroup, QGraphicsObject):
         return result
 
     def get_cut_marker_pen(self, layout: PageLayoutSettings) -> QPen:
-        # TODO: Move helper constructs into a separate module, obsoleting this circular import workaround
-        from mtg_proxy_printer.page_scene.page_scene import RenderMode
         scene = self.scene()
         palette = QApplication.palette() if scene is None else scene.palette()
         if (RenderMode.ON_PAPER not in self.render_mode

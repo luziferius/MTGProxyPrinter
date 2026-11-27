@@ -14,18 +14,18 @@
 #  along with this program. If not, see <http://www.gnu.org/licenses/>.
 
 import collections
-import enum
 import functools
 import itertools
 
 from PySide6.QtCore import Qt, QSizeF, QPointF, QRectF, QPoint, Signal, QObject, Slot, \
     QPersistentModelIndex, QModelIndex, QItemSelectionModel
-from PySide6.QtGui import QPen, QColorConstants, QColor, QPalette, QFontMetrics
+from PySide6.QtGui import QColorConstants, QColor, QPalette, QFontMetrics
 from PySide6.QtWidgets import QGraphicsItem, QGraphicsSimpleTextItem, QGraphicsScene
 
 from mtg_proxy_printer.model.document import Document
 from mtg_proxy_printer.model.document_page import PageColumns
 from mtg_proxy_printer.model.page_layout import PageLayoutSettings
+from mtg_proxy_printer.page_scene.enums import RenderMode
 from mtg_proxy_printer.page_scene.items import RenderLayers, NeighborsPresent, CardItem, \
     BullseyeMarkItem, CutMarkSquareItem, CutMarkAngleItem
 from mtg_proxy_printer.page_scene.cut_line_grid import CutLineGridItem
@@ -42,13 +42,6 @@ ColorRole = QPalette.ColorRole
 SortOrder = Qt.SortOrder
 
 ZERO_WIDTH: Quantity = 0 * unit_registry.mm
-
-
-@enum.unique
-class RenderMode(enum.Flag):
-    ON_SCREEN = enum.auto()
-    ON_PAPER = enum.auto()
-    IMPLICIT_MARGINS = enum.auto()
 
 
 def is_card_item(item: QGraphicsItem) -> bool:
