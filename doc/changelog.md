@@ -1,11 +1,21 @@
 # Changelog
 
-# Next version (in development)
+# Version 0.36.4 (TBD, soon)  <a name="v0_36_4"></a>
 
-## New features
+## Fixed issues
+
+- Fixed crashes when trying to print, and export to PDF or PNG.
+
+# Version 0.36.3 (2026-11-19)  <a name="v0_36_3"></a>
+
+## New, minor features
 
 - The page rendering now highlights the currently selected cards.
 - Delete selected cards using the Delete keyboard key
+
+## Fixed issues
+
+- Fix card data update failure that started occurring roughly November 16th: Fixes "Error while parsing card at position 7529: FOREIGN KEY constraint failed"
 
 # Version 0.36.2 (2026-11-03)  <a name="v0_36_2"></a>
 

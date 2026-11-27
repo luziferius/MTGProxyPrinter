@@ -120,7 +120,7 @@ class SavePDFDialog(QFileDialog):
     def on_accept(self):
         logger.debug("User chose a file name, about to generate the PDF document")
         path = self.selectedFiles()[0]
-        mtg_proxy_printer.print.export_pdf(self.document, path, self)
+        mtg_proxy_printer.print.export_pdf(self.document, path, parent=self)
         self.request_run_async_task.emit(PrintCountUpdater(self.document))
         logger.info(f"Saved document to {path}")
 
@@ -267,8 +267,9 @@ class AboutDialog(QDialog):
         logger.info(f"Created {self.__class__.__name__} instance.")
 
     def populate_card_database_update_timestamp_label(self):
-        CardDatabase.main_instance.card_data_updated.connect(self.on_card_database_updated)
-        self.on_card_database_updated()
+        if (card_db := CardDatabase.main_instance) is not None:  # --test-exit-on-launch skips opening the card db
+            card_db.card_data_updated.connect(self.on_card_database_updated)
+            self.on_card_database_updated()
 
     @Slot()
     def on_card_database_updated(self):

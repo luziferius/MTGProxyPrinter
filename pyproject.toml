@@ -123,10 +123,6 @@ excludes = [
     "xmlrpc",
     "multiprocessing",
     "concurrent",
-    "platformdirs.android",
-    "platformdirs.ios",
-    "platformdirs.macos",
-    "platformdirs.unix",
     "sysconfig",
     # Unused PySide6 components
     "PySide6.glue",
@@ -174,25 +170,34 @@ env_list = ["unit_tests", "test_cx_freeze_build-cx_8_7"]
 dependency_groups = ["tests"]
 package = "deps-only"
 labels = ["tests"]
-description = "Runs the unit tests and integration tests using the indicated dependency"
+description = "Runs the unit tests and integration tests using the factored dependency"
 commands = [
     ["python", "-m", "pytest", "tests"],
 ]
 pass_env = [
     "QT_PLATFORM_PLUGIN",
-    { replace = "if", condition = "factor.linux", then = [
+    { replace = "if", condition = "env.OS != 'Windows_NT'", then = [
         "XDG_RUNTIME_DIR", "DISPLAY", "WAYLAND_DISPLAY",
     ], extend = true}
 ]
 
+[tool.tox.env.unit_tests]
+base = ["env_run_base"]
+description = "Runs the unit tests and integration tests."
+
+[tool.tox.env.network_unit_tests]
+base = ["env_run_base"]
+set_env = {MTGPROXYPRINTER_RUN_NETWORK_TESTS = "1" }
+description = "Also runs network-hitting tests. Requires internet access."
+
 [tool.tox.env_base.python]
-base = ["tox.tool.env_run_base"]
+base = ["env_run_base"]
 factors = [
     { prefix = "3.", start = 11, stop = 15 },
 ]
 
 [tool.tox.env_base.qt]
-base = ["tox.tool.env_run_base"]
+base = ["env_run_base"]
 factors = [
     { prefix = "Qt6_", start = 8, stop = 12 },
 ]
@@ -203,13 +208,13 @@ deps = [
     {replace = "if", condition = "factor.Qt6_11", then = ["PySide6-Essentials>=6.11,<6.12"], extend = true},
     {replace = "if", condition = "factor.Qt6_12", then = ["PySide6-Essentials>=6.12,<6.13"], extend = true},
 ]
-basepython = [
-    {replace = "if", condition = "factor.Qt6_8", then = "3.12"},
-    {replace = "if", condition = "factor.Qt6_9", then = "3.12"},
+base_python = [
+    {replace = "if", condition = "factor.Qt6_8", then = "3.12", extend = true},
+    {replace = "if", condition = "factor.Qt6_9", then = "3.12", extend = true},
 ]
 
 [tool.tox.env_base.minimum_version]
-base = ["tox.tool.env_run_base"]
+base = ["env_run_base"]
 description = "Runs the unit tests and integration tests using the oldest supported version of the indicated dependency"
 factors = ["platformdirs", "pint", "pyhamcrest"]
 deps = [
@@ -222,8 +227,8 @@ deps = [
 dependency_groups = ["package"]
 package = "deps-only"
 pass_env = [
-    "QT_PLATFORM_PLUGIN",
-    { replace = "if", condition = "factor.linux", then = [
+    "QT_QPA_PLATFORM",
+    { replace = "if", condition = "env.OS != 'Windows_NT'", then = [
         "XDG_RUNTIME_DIR", "DISPLAY", "WAYLAND_DISPLAY",
     ], extend = true}
 ]
@@ -231,7 +236,7 @@ commands_pre = [
     ["python", "{tox_root}{/}scripts{/}update_translations.py", "compile"],
     ["python", "{tox_root}{/}scripts{/}compile_ui_files.py", "--purge-existing", "generate_importable_modules"],
     ["python", "{tox_root}{/}scripts{/}compile_resources.py", "compile"],
-    { replace = "if", condition = "factor.win32", then = [
+    { replace = "if", condition = "env.OS == 'Windows_NT'", then = [
         ["python", "{tox_root}{/}scripts{/}generate_windows_icon.py"],
     ], extend=true },
 ]
@@ -241,13 +246,13 @@ commands_post = [
     ["python", "-c", "__import__('shutil').rmtree('MTGProxyPrinter.egg-info', ignore_errors=True)"],
 ]
 
-[tool.tox.env_pkg_base.test_cx_freeze_build]
-base = ["tool.tox.env_pkg_base"]
+[tool.tox.env_base.test_cx_freeze_build]
+base = ["env_pkg_base"]
 description = "Build the application with cx_Freeze and verify it can launch and reach the Qt event loop."
 labels = ["tests"]
 factors = [{ prefix = "cx_8_", start = 5, stop = 7 },]
 allowlist_externals = [
-    { replace = "if", condition = "factor.win32", then = ["{tox_root}{/}scripts{/}clean_windows_build.bat"], extend = true},
+    { replace = "if", condition = "env.OS == 'Windows_NT'", then = ["{tox_root}{/}scripts{/}clean_windows_build.bat"], extend = true},
     "{tox_root}{/}build{/}bundle_test{/}MTGProxyPrinter",
 ]
 deps = [
@@ -255,16 +260,21 @@ deps = [
     {replace = "if", condition = "factor.cx_8_6", then = ["cx_Freeze>=8.6,<8.7"], extend = true},
     {replace = "if", condition = "factor.cx_8_7", then = ["cx_Freeze>=8.7,<8.8"], extend = true},
 ]
-
 commands = [
     ["cxfreeze", "build", "--build-exe", "build{/}bundle_test"],
-    { replace = "if", condition = "factor.win32", then = [["{tox_root}{/}scripts{/}clean_windows_build.bat", "build{/}bundle_test"]], extend = true},
+    { replace = "if", condition = "env.OS == 'Windows_NT'", then = [["{tox_root}{/}scripts{/}clean_windows_build.bat", "build{/}bundle_test"]], extend = true},
     ["{tox_root}{/}build{/}bundle_test{/}MTGProxyPrinter", "--test-exit-on-launch"],
 ]
-
+# Apparently, inheritance is not recursive.
+# So environments generated from this template do not actually inherit the base as defined above
+# So put the values in here explicitly
+commands_pre = [{ replace = "ref", of = ["tool", "tox", "env_pkg_base", "commands_pre"], extend = true },]
+commands_post = [{ replace = "ref", of = ["tool", "tox", "env_pkg_base", "commands_post"], extend = true },]
+dependency_groups = [{ replace = "ref", of = ["tool", "tox", "env_pkg_base", "dependency_groups"], extend = true },]
+pass_env = [{ replace = "ref", of = ["tool", "tox", "env_pkg_base", "pass_env"], extend = true },]
 
 [tool.tox.env.package_wheel]
-base = ["tool.tox.env_pkg_base"]
+base = ["env_pkg_base"]
 description = "Creates sdist and wheel packages."
 commands = [
     ["python", "-m", "build", "--no-isolation"],  # tox already generates an isolated environment, build can use that
@@ -272,14 +282,14 @@ commands = [
 
 
 [tool.tox.env.package_cx_freeze]
-base = ["tool.tox.env_pkg_base"]
+base = ["env_pkg_base"]
 description = "Creates a stand-alone build via cx_Freeze, and (on Windows only) also the MSI installer package."
 allowlist_externals = [
-    { replace = "if", condition = "factor.win32", then = ["{tox_root}{/}scripts{/}clean_windows_build.bat"], extend = true},
+    { replace = "if", condition = "env.OS == 'Windows_NT'", then = ["{tox_root}{/}scripts{/}clean_windows_build.bat"], extend = true},
 ]
 commands = [
     ["cxfreeze", "build"],
-    { replace = "if", condition = "factor.win32", then = [
+    { replace = "if", condition = "env.OS == 'Windows_NT'", then = [
         ["{tox_root}{/}scripts{/}clean_windows_build.bat"],
         ["cxfreeze", "bdist_msi", "--skip-build"],
     ], extend = true },
