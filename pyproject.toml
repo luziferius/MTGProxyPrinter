@@ -170,7 +170,7 @@ env_list = ["unit_tests", "test_cx_freeze_build-cx_8_7"]
 dependency_groups = ["tests"]
 package = "deps-only"
 labels = ["tests"]
-description = "Runs the unit tests and integration tests using the indicated dependency"
+description = "Runs the unit tests and integration tests using the factored dependency"
 commands = [
     ["python", "-m", "pytest", "tests"],
 ]
@@ -183,10 +183,12 @@ pass_env = [
 
 [tool.tox.env.unit_tests]
 base = ["env_run_base"]
+description = "Runs the unit tests and integration tests."
 
 [tool.tox.env.network_unit_tests]
 base = ["env_run_base"]
 set_env = {MTGPROXYPRINTER_RUN_NETWORK_TESTS = "1" }
+description = "Also runs network-hitting tests. Requires internet access."
 
 [tool.tox.env_base.python]
 base = ["env_run_base"]
