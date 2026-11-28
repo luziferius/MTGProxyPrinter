@@ -25,8 +25,8 @@ from PySide6.QtWidgets import QGraphicsItem, QGraphicsSimpleTextItem, QGraphicsS
 from mtg_proxy_printer.model.document import Document
 from mtg_proxy_printer.model.document_page import PageColumns
 from mtg_proxy_printer.model.page_layout import PageLayoutSettings
-from mtg_proxy_printer.page_scene.enums import RenderMode
-from mtg_proxy_printer.page_scene.items import RenderLayers, NeighborsPresent, CardItem, \
+from mtg_proxy_printer.page_scene.enums import RenderMode, RenderLayers
+from mtg_proxy_printer.page_scene.items import NeighborsPresent, CardItem, \
     BullseyeMarkItem, CutMarkSquareItem, CutMarkAngleItem
 from mtg_proxy_printer.page_scene.cut_line_grid import CutLineGridItem
 from mtg_proxy_printer.settings import settings

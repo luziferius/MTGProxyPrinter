@@ -27,7 +27,8 @@ from PySide6.QtSvgWidgets import QGraphicsSvgItem
 from mtg_proxy_printer.model.card import AnyCardType, CardCorner
 from mtg_proxy_printer.model.document import Document
 from mtg_proxy_printer.model.page_layout import PageLayoutSettings
-from mtg_proxy_printer.units_and_sizes import unit_registry, RESOLUTION, Quantity
+from mtg_proxy_printer.page_scene.enums import RenderLayers
+from mtg_proxy_printer.units_and_sizes import unit_registry, RESOLUTION
 from mtg_proxy_printer.ui.common import RESOURCE_PATH_PREFIX, create_highlight_effect
 from mtg_proxy_printer.logger import get_logger
 logger = get_logger(__name__)
@@ -39,18 +40,6 @@ degree = unit_registry.degree
 pixel = unit_registry.pixel
 PenStyle = Qt.PenStyle
 Element = QPainterPath.Element
-
-
-@enum.unique
-class RenderLayers(enum.IntEnum):
-    BACKGROUND = -5
-    CUT_LINES_BELOW = enum.auto()
-    BLEEDS = enum.auto()
-    CORNERS = enum.auto()
-    TEXT = enum.auto()
-    CARDS = enum.auto()
-    CUT_LINES_ABOVE = enum.auto()
-    WATERMARK = enum.auto()
 
 
 @enum.unique
@@ -188,7 +177,7 @@ class CardBleedCornerItem(QGraphicsPolygonItem):
         self.setTransform(transform, False)
         self.setPen(self.PEN)
         self.setBrush(card.corner_color(corner))
-        self.setZValue(RenderLayers.BLEEDS.value+0.1)
+        self.setZValue(RenderLayers.BLEEDS.value + 0.1)
 
     def update_bleed_size(self, h_px: int, v_px: int):
         left = -v_px

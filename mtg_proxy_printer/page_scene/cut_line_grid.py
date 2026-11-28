@@ -18,10 +18,9 @@ from PySide6.QtCore import Slot, QPersistentModelIndex, Qt
 from PySide6.QtWidgets import QGraphicsObject, QGraphicsItem, QGraphicsLineItem, QApplication, QGraphicsItemGroup
 from PySide6.QtGui import QPen, QPalette, QColorConstants
 
-from mtg_proxy_printer.page_scene.enums import RenderMode
+from mtg_proxy_printer.page_scene.enums import RenderMode, RenderLayers
 from mtg_proxy_printer.model.document import Document
 from mtg_proxy_printer.model.page_layout import PageLayoutSettings
-from mtg_proxy_printer.page_scene.items import RenderLayers
 from mtg_proxy_printer.units_and_sizes import PageType, CardSizes, distance_to_rounded_px
 from mtg_proxy_printer.logger import get_logger
 logger = get_logger(__name__)
