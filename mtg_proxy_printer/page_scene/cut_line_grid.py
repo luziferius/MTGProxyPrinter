@@ -12,7 +12,6 @@
 #
 #  You should have received a copy of the GNU General Public License
 #  along with this program. If not, see <http://www.gnu.org/licenses/>.
-import typing
 
 from PySide6.QtCore import Slot, QPersistentModelIndex, Qt
 from PySide6.QtWidgets import QGraphicsObject, QGraphicsItem, QGraphicsLineItem, QApplication, QGraphicsItemGroup
@@ -59,9 +58,7 @@ class CutLineGridItem(QGraphicsItemGroup, QGraphicsObject):
         """Updates the line grid when the page layout changes."""
         # A full re-creation isn't expensive, and much easier than trying to compute a minimal diff,
         # and updating positions.
-        for item in self._line_items:
-            item.setParentItem(None)
-        self._line_items.clear()
+        self._delete_child_items()
         layer = RenderLayers.CUT_LINES_ABOVE if new_layout.cut_marker_draw_above_cards else RenderLayers.CUT_LINES_BELOW
         self.setZValue(layer.value)
         # Use opacity == 0 to fully hide the grid if cut markers are disabled
@@ -81,6 +78,14 @@ class CutLineGridItem(QGraphicsItemGroup, QGraphicsObject):
             self._draw_vertical_line(pos_y, vertical_length, pen)
         self.grid_width = y_positions[-1]
         self.grid_height = x_positions[-1]
+
+    def _delete_child_items(self):
+        for item in self._line_items:
+            # Break the parent-child relationship: "If newParent is 0, this item will become a top-level item."
+            # This function accepts None, the suppressed linter warning is an error in the type annotations
+            # noinspection bad-argument-type
+            item.setParentItem(None)
+        self._line_items.clear()
 
     def update_line_pen(self) -> None:
         """Update the line pen for all contained line items"""
