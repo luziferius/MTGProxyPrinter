@@ -12,14 +12,18 @@
 #
 #  You should have received a copy of the GNU General Public License
 #  along with this program. If not, see <http://www.gnu.org/licenses/>.
+import typing
+from typing import Callable
 
 from PySide6.QtCore import Slot, QPersistentModelIndex, Qt
 from PySide6.QtWidgets import QGraphicsObject, QGraphicsItem, QGraphicsLineItem, QApplication, QGraphicsItemGroup
 from PySide6.QtGui import QPen, QPalette, QColorConstants
 
-from mtg_proxy_printer.page_scene.enums import RenderMode, RenderLayers
+from .enums import RenderMode, RenderLayers
 from mtg_proxy_printer.model.document import Document
 from mtg_proxy_printer.model.page_layout import PageLayoutSettings
+if typing.TYPE_CHECKING:
+    from .page_scene import PageScene
 from mtg_proxy_printer.units_and_sizes import PageType, CardSizes, distance_to_rounded_px
 from mtg_proxy_printer.logger import get_logger
 logger = get_logger(__name__)
@@ -40,6 +44,7 @@ class CutLineGridItem(QGraphicsItemGroup, QGraphicsObject):
     Line lengths are larger than the scene dimensions and stretch to negative positions to allow moving the grid
     on the scene as a whole without exposing line ends.
     """
+    scene: Callable[[], "PageScene | None"]
 
     def __init__(self, /, document: Document, page_type: PageType, render_mode: RenderMode,
                  parent: QGraphicsItem | None = None, **kwargs):
@@ -47,10 +52,12 @@ class CutLineGridItem(QGraphicsItemGroup, QGraphicsObject):
         self.page_type = page_type
         self.document = document
         self.render_mode = render_mode
-        document.page_layout_changed.connect(self.on_page_layout_changed)
-        document.current_page_changed.connect(self.on_current_page_changed)
         self._line_items: list[QGraphicsLineItem] = []
         self.grid_width = self.grid_height = 0  # type: int
+        document.page_layout_changed.connect(self.on_page_layout_changed)
+        document.current_page_changed.connect(self.on_current_page_changed)
+        self.on_page_layout_changed(document.page_layout)
+        self.on_current_page_changed(document.get_current_page_index())
         logger.debug(f"Created {self.__class__.__name__} instance with grid for {page_type}")
 
     @Slot(PageLayoutSettings)
@@ -69,7 +76,7 @@ class CutLineGridItem(QGraphicsItemGroup, QGraphicsObject):
         pen = self.get_cut_marker_pen(new_layout)
         column_count = new_layout.compute_page_column_count(self.page_type)
         row_count = new_layout.compute_page_row_count(self.page_type)
-        horizontal_length, vertical_length = self._get_line_lengths()
+        horizontal_length, vertical_length = self._get_line_lengths(new_layout)
         x_positions = self._compute_positions(card_size.height(), row_spacing, row_count)
         y_positions = self._compute_positions(card_size.width(), column_spacing, column_count)
         for pos_x in x_positions:
@@ -103,9 +110,11 @@ class CutLineGridItem(QGraphicsItemGroup, QGraphicsObject):
         )
         self.setVisible(this_grid_applies_to_new_page)
 
-    def _get_line_lengths(self) -> tuple[float, float]:
-        scene = self.scene()
-        return scene.width()*2.1, scene.height()*2.1
+    @staticmethod
+    def _get_line_lengths(page_layout: PageLayoutSettings) -> tuple[float, float]:
+        width = page_layout.page_width.to("pixel", "print").magnitude
+        height = page_layout.page_height.to("pixel", "print").magnitude
+        return width*2.1, height*2.1
 
     def _draw_vertical_line(self, column_px: float | int, length: float | int, pen: QPen) -> None:
         line = QGraphicsLineItem(0, -length/2, 0, length, self)

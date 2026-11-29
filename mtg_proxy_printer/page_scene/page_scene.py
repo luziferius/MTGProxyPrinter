@@ -25,10 +25,9 @@ from PySide6.QtWidgets import QGraphicsItem, QGraphicsSimpleTextItem, QGraphicsS
 from mtg_proxy_printer.model.document import Document
 from mtg_proxy_printer.model.document_page import PageColumns
 from mtg_proxy_printer.model.page_layout import PageLayoutSettings
-from mtg_proxy_printer.page_scene.enums import RenderMode, RenderLayers
-from mtg_proxy_printer.page_scene.items import NeighborsPresent, CardItem, \
-    BullseyeMarkItem, CutMarkSquareItem, CutMarkAngleItem
-from mtg_proxy_printer.page_scene.cut_line_grid import CutLineGridItem
+from .card_grid import CardGridItem
+from .enums import RenderMode, RenderLayers
+from .items import NeighborsPresent, CardItem, BullseyeMarkItem, CutMarkSquareItem, CutMarkAngleItem
 from mtg_proxy_printer.settings import settings
 from mtg_proxy_printer.units_and_sizes import PageType, unit_registry, distance_to_rounded_px, CardSizes, \
     Quantity
@@ -71,7 +70,7 @@ class PageScene(QGraphicsScene):
         self._selection_model = selection_model
         super().__init__(self.get_document_page_size(page_layout), parent)
         self.document = document
-        self._cut_line_grids = self._create_cut_line_grids(document, render_mode)
+        self._card_grid = self._create_card_grid(document, render_mode)
         self._connect_document_signals(document)
         self.selected_page = self.document.get_current_page_index()
         self.row_count = self.column_count = 1
@@ -113,17 +112,11 @@ class PageScene(QGraphicsScene):
         item.setFont(font)
         return item
 
-    def _create_cut_line_grids(self, document: Document, render_mode: RenderMode) -> dict[PageType, CutLineGridItem]:
-        items = {
-            page_type: CutLineGridItem(document, page_type, render_mode)
-            for page_type in (PageType.REGULAR, PageType.OVERSIZED)
-        }
-        for item in items.values():
-            self.addItem(item)
-            item.on_page_layout_changed(document.page_layout)
-            origin_point = self._compute_grid_origin(item)
-            item.setPos(origin_point)
-        return items
+    def _create_card_grid(self, document: Document, render_mode: RenderMode) -> CardGridItem:
+        item = CardGridItem(document, render_mode)
+        origin_point = self._compute_grid_origin(item)
+        item.setPos(origin_point)
+        return item
 
     def _create_print_marker_items(self) -> list[BullseyeMarkItem | CutMarkAngleItem | CutMarkSquareItem]:
         items = [
@@ -147,8 +140,7 @@ class PageScene(QGraphicsScene):
     def setPalette(self, palette: QPalette | Qt.GlobalColor | QColor) -> None:
         logger.info("Color palette changed, updating PageScene background and cut line colors.")
         super().setPalette(palette)
-        for item in self._cut_line_grids.values():
-            item.update_line_pen()
+        self._card_grid.update_line_pen()
         background_color = self.get_background_color(self.render_mode)
         self.background.setPen(background_color)
         self.background.setBrush(background_color)
@@ -249,7 +241,7 @@ class PageScene(QGraphicsScene):
             self.background.setRect(new_page_size)
         self._compute_position_for_image.cache_clear()
         self.update_card_positions()
-        self.update_cut_line_grid_positions()
+        self.update_card_grid_position()
         self.update_card_bleeds()
         self._update_text_items(new_page_layout)
         self._update_print_markers()
@@ -343,10 +335,10 @@ class PageScene(QGraphicsScene):
         for card in self.card_items:
             card.setPos(self._compute_position_for_image(card.index.row(), page_type))
 
-    def update_cut_line_grid_positions(self):
-        for grid in self._cut_line_grids.values():
-            origin = self._compute_grid_origin(grid)
-            grid.setPos(origin)
+    def update_card_grid_position(self):
+        grid = self._card_grid
+        origin = self._compute_grid_origin(grid)
+        grid.setPos(origin)
 
     def _is_valid_page_index(self, index: QModelIndex | QPersistentModelIndex):
         return index.isValid() and not index.parent().isValid() and index.row() < self.document.rowCount()
@@ -523,7 +515,7 @@ class PageScene(QGraphicsScene):
             index_row % self.column_count + 1 != self.column_count and index_row + 1 < cards_on_page
         )
 
-    def _compute_grid_origin(self, grid: CutLineGridItem) -> QPointF:
+    def _compute_grid_origin(self, grid: CardGridItem) -> QPointF:
         """Returns the top left of the card grid or cut marker line grid."""
         layout = self.document.page_layout
         # TODO: This does not account for cut or print alignment markers. If enabled, the grid needs to moved inwards
