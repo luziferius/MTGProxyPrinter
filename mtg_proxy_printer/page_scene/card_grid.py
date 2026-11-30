@@ -117,12 +117,18 @@ class CardGridItem(QGraphicsItemGroup, QGraphicsObject):
         if index.data(ItemDataRole.DisplayRole) is not None:  # Card has a QPixmap set
             card_item = CardItem(index, self.document, self.selection_model, parent=self)
             card_item.setPos(position)
+            self._card_items.append(card_item)
 
     @Slot(PageLayoutSettings)
     def on_page_layout_changed(self, new_layout: PageLayoutSettings):
         """Updates the card items when the page layout changes."""
         self._card_positions = self._compute_grid_positions(new_layout)
         self._update_card_positions()
+
+    def _delete_card_items(self):
+        for item in self._card_items:
+            item.setParentItem(None)
+        self._card_items.clear()
 
     def _update_card_positions(self):
         positions = self._card_positions[self._page_type]
@@ -131,10 +137,8 @@ class CardGridItem(QGraphicsItemGroup, QGraphicsObject):
             card.setPos(positions[index])
 
     def display_page(self, index: QPersistentModelIndex):
-        old_page_type, self._page_type = self._page_type, index.data(ItemDataRole.UserRole)
-        for item in self._card_items:
-            item.setParentItem(None)
-        self._card_items.clear()
+        self._page_type = index.data(ItemDataRole.UserRole)
+        self._delete_card_items()
         document = self.document
         indices = (document.index(row, 0, index) for row in range(document.rowCount(index)))
         for card_index in indices:
