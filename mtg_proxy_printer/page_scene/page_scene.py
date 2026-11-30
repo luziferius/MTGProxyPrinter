@@ -94,7 +94,6 @@ class PageScene(QGraphicsScene):
         document.rowsMoved.connect(self.on_rows_moved)
         document.current_page_changed.connect(self.on_current_page_changed)
         document.dataChanged.connect(self.on_data_changed)
-        document.page_type_changed.connect(self.on_page_type_changed)
         document.page_layout_changed.connect(self.on_page_layout_changed)
 
     def _update_row_and_column_counts(self, document: Document):
@@ -343,12 +342,6 @@ class PageScene(QGraphicsScene):
 
     def _is_valid_page_index(self, index: QModelIndex | QPersistentModelIndex):
         return index.isValid() and not index.parent().isValid() and index.row() < self.document.rowCount()
-
-    @Slot(QModelIndex)
-    def on_page_type_changed(self, page: QModelIndex):
-        if page.row() == self.selected_page.row():
-            self._update_row_and_column_counts(self.document)
-            self.update_card_positions()
 
     @Slot(QModelIndex, QModelIndex, list)
     def on_data_changed(self, top_left: QModelIndex, bottom_right: QModelIndex, roles: list[ItemDataRole]):
