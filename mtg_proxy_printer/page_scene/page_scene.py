@@ -73,6 +73,7 @@ class PageScene(QGraphicsScene):
         self.document_title_text = self._create_text_item()
         self.page_number_text = self._create_text_item()
         self.print_markers = self._create_print_marker_items()
+        self._update_card_grid_position()
         self._update_print_markers()
         self._update_text_items(page_layout)
         logger.info(f"Created {self.__class__.__name__} instance. Render mode: {render_mode}")
@@ -205,7 +206,7 @@ class PageScene(QGraphicsScene):
             logger.debug("Page size changed. Adjusting PageScene dimensions")
             self.setSceneRect(new_page_size)
             self.background.setRect(new_page_size)
-        self.update_card_grid_position()
+        self._update_card_grid_position()
         self._update_text_items(new_page_layout)
         self._update_print_markers()
         if size_changed:
@@ -277,7 +278,7 @@ class PageScene(QGraphicsScene):
         )
         return page_size
 
-    def update_card_grid_position(self):
+    def _update_card_grid_position(self):
         grid = self._card_grid
         origin = self._compute_grid_origin(grid)
         grid.setPos(origin)
