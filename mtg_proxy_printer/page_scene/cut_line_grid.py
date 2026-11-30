@@ -112,8 +112,8 @@ class CutLineGridItem(QGraphicsItemGroup, QGraphicsObject):
 
     @staticmethod
     def _get_line_lengths(page_layout: PageLayoutSettings) -> tuple[float, float]:
-        width = page_layout.page_width.to("pixel", "print").magnitude
-        height = page_layout.page_height.to("pixel", "print").magnitude
+        width = distance_to_rounded_px(page_layout.page_width)
+        height = distance_to_rounded_px(page_layout.page_height)
         return width*2.1, height*2.1
 
     def _draw_vertical_line(self, column_px: float | int, length: float | int, pen: QPen) -> None:

@@ -53,6 +53,7 @@ class CardGridItem(QGraphicsItemGroup, QGraphicsObject):
         self._card_positions: GridPositions = self._compute_grid_positions(document.page_layout)
         self.setZValue(RenderLayers.CARDS.value)
         document.page_layout_changed.connect(self.on_page_layout_changed)
+        logger.debug(f"Created {self.__class__.__name__} instance.")
 
     @property
     def grid_width(self) -> int:
