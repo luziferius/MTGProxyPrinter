@@ -82,7 +82,10 @@ class CardGridItem(QGraphicsItemGroup, QGraphicsObject):
     @Slot(PageLayoutSettings)
     def on_page_layout_changed(self, new_layout: PageLayoutSettings):
         """Updates the card items when the page layout changes."""
-        pass
+        self._card_positions = self._compute_grid_positions(new_layout)
+        for card in self._card_items:
+            index = card.index.row()
+            card.setPos(self._card_positions[self._page_type][index])
 
     @Slot(QPersistentModelIndex)
     def on_current_page_changed(self, index: QPersistentModelIndex):
