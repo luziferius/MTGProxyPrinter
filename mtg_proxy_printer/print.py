@@ -94,7 +94,7 @@ class PNGRenderer(AsyncTask):
             painter = QPainter(image)
             painter.setRenderHint(RenderHint.LosslessImageRendering, True)
             page_index = QPersistentModelIndex(document.index(page_nr, 0))
-            scene.on_current_page_changed(page_index)
+            scene.display_page(page_index)
             scene.render(painter)
             painter.end()
             pool.start(partial(self._compress_single_image, image, output_path))
@@ -241,7 +241,7 @@ class PDFPrinter(QPdfWriter):
     def _switch_to_page(self, page_number: int):
         """Render the given page on the internal scene"""
         index = QPersistentModelIndex(self.document.index(page_number, 0))
-        self.scene.on_current_page_changed(index)
+        self.scene.display_page(index)
 
 
 class Renderer(QObject):
@@ -269,7 +269,7 @@ class Renderer(QObject):
         page_count = self.document.rowCount()
         for index in range(page_count):
             logger.debug(f"Printing page {index+1}/{page_count}")
-            self.scene.on_current_page_changed(QPersistentModelIndex(self.document.index(index, 0)))
+            self.scene.display_page(QPersistentModelIndex(self.document.index(index, 0)))
             self.scene.render(painter)
             if index+1 < page_count:
                 printer.newPage()

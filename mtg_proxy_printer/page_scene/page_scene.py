@@ -14,7 +14,6 @@
 #  along with this program. If not, see <http://www.gnu.org/licenses/>.
 
 import collections
-import functools
 import itertools
 
 from PySide6.QtCore import Qt, QSizeF, QPointF, QRectF, QPoint, Signal, QObject, Slot, \
@@ -23,14 +22,12 @@ from PySide6.QtGui import QColorConstants, QColor, QPalette, QFontMetrics
 from PySide6.QtWidgets import QGraphicsItem, QGraphicsSimpleTextItem, QGraphicsScene
 
 from mtg_proxy_printer.model.document import Document
-from mtg_proxy_printer.model.document_page import PageColumns
 from mtg_proxy_printer.model.page_layout import PageLayoutSettings
 from .card_grid import CardGridItem
 from .enums import RenderMode, RenderLayers
-from .items import NeighborsPresent, CardItem, BullseyeMarkItem, CutMarkSquareItem, CutMarkAngleItem
+from .items import BullseyeMarkItem, CutMarkSquareItem, CutMarkAngleItem
 from mtg_proxy_printer.settings import settings
-from mtg_proxy_printer.units_and_sizes import PageType, unit_registry, distance_to_rounded_px, CardSizes, \
-    Quantity
+from mtg_proxy_printer.units_and_sizes import unit_registry, distance_to_rounded_px, Quantity
 from mtg_proxy_printer.logger import get_logger
 logger = get_logger(__name__)
 del get_logger
@@ -41,10 +38,6 @@ ColorRole = QPalette.ColorRole
 SortOrder = Qt.SortOrder
 
 ZERO_WIDTH: Quantity = 0 * unit_registry.mm
-
-
-def is_card_item(item: QGraphicsItem) -> bool:
-    return isinstance(item, CardItem)
 
 
 def is_text_item(item: QGraphicsItem) -> bool:
@@ -70,11 +63,9 @@ class PageScene(QGraphicsScene):
         self._selection_model = selection_model
         super().__init__(self.get_document_page_size(page_layout), parent)
         self.document = document
-        self._card_grid = self._create_card_grid(document, render_mode)
+        self._card_grid = self._create_card_grid(document, selection_model, render_mode)
         self._connect_document_signals(document)
         self.selected_page = self.document.get_current_page_index()
-        self.row_count = self.column_count = 1
-        self._update_row_and_column_counts(document)
         background_color = self.get_background_color(render_mode)
         logger.debug(f"Drawing background rectangle")
         self.background = self.addRect(0, 0, self.width(), self.height(), background_color, background_color)
@@ -90,18 +81,8 @@ class PageScene(QGraphicsScene):
         document.rowsInserted.connect(self.on_rows_inserted)
         document.rowsRemoved.connect(self.on_rows_removed)
         document.rowsAboutToBeRemoved.connect(self.on_rows_about_to_be_removed)
-        document.rowsAboutToBeMoved.connect(self.on_rows_about_to_be_moved)
-        document.rowsMoved.connect(self.on_rows_moved)
-        document.current_page_changed.connect(self.on_current_page_changed)
-        document.dataChanged.connect(self.on_data_changed)
+        document.current_page_changed.connect(self.display_page)
         document.page_layout_changed.connect(self.on_page_layout_changed)
-
-    def _update_row_and_column_counts(self, document: Document):
-        page_type = document.currently_edited_page.page_type()
-        layout = document.page_layout
-        self.column_count = layout.compute_page_column_count(page_type)
-        self.row_count = layout.compute_page_row_count(page_type)
-        self._compute_position_for_image.cache_clear()
 
     @staticmethod
     def _create_text_item(font_size: float = 40) -> QGraphicsSimpleTextItem:
@@ -111,8 +92,8 @@ class PageScene(QGraphicsScene):
         item.setFont(font)
         return item
 
-    def _create_card_grid(self, document: Document, render_mode: RenderMode) -> CardGridItem:
-        item = CardGridItem(document, render_mode)
+    def _create_card_grid(self, document: Document, selection_model: QItemSelectionModel | None, render_mode: RenderMode) -> CardGridItem:
+        item = CardGridItem(document, selection_model, render_mode)
         origin_point = self._compute_grid_origin(item)
         item.setPos(origin_point)
         self.addItem(item)
@@ -154,36 +135,22 @@ class PageScene(QGraphicsScene):
             else distance_to_rounded_px(settings["printer"].get_quantity("horizontal-offset"))
 
     @property
-    def card_items(self) -> list[CardItem]:
-        # Sort the items to match the document. This is important for replacing cards.
-        card_items = filter(is_card_item, self.items())
-        return sorted(card_items, key=lambda item: tuple(reversed(item.scenePos().toTuple())))
-
-    @property
     def text_items(self) -> list[QGraphicsSimpleTextItem]:
         return list(filter(is_text_item, self.items(SortOrder.AscendingOrder)))
 
     @Slot(QPersistentModelIndex)
-    def on_current_page_changed(self, selected_page: QPersistentModelIndex):
-        """Draws the canvas, when the currently selected page changes."""
+    def display_page(self, selected_page: QPersistentModelIndex):
+        """
+        Draws the page given by the Document top level QPersistentModelIndex on the canvas.
+        Connected to the document.current_page_changed signal.
+        """
         logger.debug(f"Current page changed to page {selected_page.row()}")
-        page_types: set[PageType] = {
-            self.selected_page.data(ItemDataRole.UserRole),
-            selected_page.data(ItemDataRole.UserRole)
-        }
-        self.selected_page = selected_page
-
-        if PageType.OVERSIZED in page_types and len(page_types) > 1:  # Switching to or from an oversized page
-            logger.debug("New page contains cards of different size, re-drawing cut markers")
-            self._update_row_and_column_counts(self.document)
-        for item in self.card_items:
-            self.removeItem(item)
+        self.selected_page = self._card_grid.selected_page = selected_page
+        self._card_grid.display_page(selected_page)
         if self._is_valid_page_index(selected_page):
             self._update_page_number_text()
             self._update_page_text_x()
             self._update_page_text_y()
-            self._draw_cards()
-            self.update_card_bleeds()
 
     def _update_page_text_y(self):
         # Put the text labels below the bleed
@@ -232,17 +199,13 @@ class PageScene(QGraphicsScene):
     def on_page_layout_changed(self, new_page_layout: PageLayoutSettings):
         logger.info("Applying new document settings …")
         new_page_size = self.get_document_page_size(new_page_layout)
-        self._update_row_and_column_counts(self.document)
         old_size = self.sceneRect()
         size_changed = old_size != new_page_size
         if size_changed:
             logger.debug("Page size changed. Adjusting PageScene dimensions")
             self.setSceneRect(new_page_size)
             self.background.setRect(new_page_size)
-        self._compute_position_for_image.cache_clear()
-        self.update_card_positions()
         self.update_card_grid_position()
-        self.update_card_bleeds()
         self._update_text_items(new_page_layout)
         self._update_print_markers()
         if size_changed:
@@ -314,27 +277,6 @@ class PageScene(QGraphicsScene):
         )
         return page_size
 
-    def _draw_cards(self):
-        parent = self.selected_page.sibling(self.selected_page.row(), 0)
-        document = self.selected_page.model()
-        page_type: PageType = self.selected_page.data(ItemDataRole.UserRole)
-        images_to_draw = document.rowCount(parent)
-        logger.info(f"Drawing {images_to_draw} cards")
-        for row in range(images_to_draw):
-            self.draw_card(document.index(row, PageColumns.Image, parent), page_type)
-
-    def draw_card(self, index: QModelIndex, page_type: PageType):
-        position = self._compute_position_for_image(index.row(), page_type)
-        if index.data(ItemDataRole.DisplayRole) is not None:  # Card has a QPixmap set
-            card_item = CardItem(index, self.document, self._selection_model)
-            self.addItem(card_item)
-            card_item.setPos(position)
-
-    def update_card_positions(self):
-        page_type: PageType = self.selected_page.data(ItemDataRole.UserRole)
-        for card in self.card_items:
-            card.setPos(self._compute_position_for_image(card.index.row(), page_type))
-
     def update_card_grid_position(self):
         grid = self._card_grid
         origin = self._compute_grid_origin(grid)
@@ -343,47 +285,16 @@ class PageScene(QGraphicsScene):
     def _is_valid_page_index(self, index: QModelIndex | QPersistentModelIndex):
         return index.isValid() and not index.parent().isValid() and index.row() < self.document.rowCount()
 
-    @Slot(QModelIndex, QModelIndex, list)
-    def on_data_changed(self, top_left: QModelIndex, bottom_right: QModelIndex, roles: list[ItemDataRole]):
-        parent = top_left.parent()
-        if not parent.isValid() or parent.row() != self.selected_page.row() or ItemDataRole.DisplayRole not in roles:
-            # Ignore all events not regarding the currently shown page
-            return
-        card_items = self.card_items
-
-        # Editing custom cards only changes single columns other than the Image column.
-        # So multiple columns edited means the card was replaced and all affected rows needs to be replaced
-        if top_left.column() < bottom_right.column():
-            page_type: PageType = parent.data(ItemDataRole.UserRole)
-            for row in range(top_left.row(), bottom_right.row()+1):
-                logger.debug(f"Card {row} on the current page was replaced, replacing image.")
-                current_item = card_items[row]
-                self.draw_card(top_left.siblingAtRow(row), page_type)
-                self.removeItem(current_item)
-        # Editing the Image column only happens when the custom card corner style was toggled.
-        elif top_left.column() == PageColumns.Image:
-            for row in range(top_left.row(), bottom_right.row()+1):
-                index = top_left.siblingAtRow(row)
-                logger.debug(f"Update pixmap for custom card on {row=} on the current page")
-                current_item = card_items[row]
-                current_item.card_pixmap_item.setPixmap(index.data(ItemDataRole.DisplayRole))
-
-    @Slot(QModelIndex, int, int)
-    def on_rows_inserted(self, parent: QModelIndex, first: int, last: int):
-        if self._is_valid_page_index(parent) and parent.row() == self.selected_page.row():
-            inserted_cards = last-first+1
-            needs_reorder = first + inserted_cards < self.document.rowCount(parent)
-            page_type: PageType = self.selected_page.data(ItemDataRole.UserRole)
-            logger.debug(f"Added {inserted_cards} cards to the currently shown page, drawing them.")
-            model = parent.model()
-            for new in range(first, last+1):
-                self.draw_card(model.index(new, PageColumns.Image, parent), page_type)
-            if needs_reorder:
-                logger.debug("Cards added in the middle of the page, re-order existing cards.")
-                self.update_card_positions()
-            self.update_card_bleeds()
-        elif not parent.isValid():
+    @Slot(QModelIndex)
+    def on_rows_inserted(self, parent: QModelIndex):
+        if not parent.isValid():
             # Page inserted. Update the page number text, as it contains the total number of pages
+            self._update_page_number_text()
+
+    @Slot(QModelIndex)
+    def on_rows_removed(self, parent: QModelIndex):
+        if not parent.isValid():
+            # Page removed. Update the page number text, as it contains the total number of pages
             self._update_page_number_text()
 
     @Slot(QModelIndex, int, int)
@@ -391,123 +302,6 @@ class PageScene(QGraphicsScene):
         if not parent.isValid() and first <= self.selected_page.row() <= last:
             logger.debug("About to delete the currently shown page. Removing the held index.")
             self.selected_page = QPersistentModelIndex()
-        elif parent.isValid() and parent.row() == self.selected_page.row():
-            # Remove the cards now, as the model indices are still valid and point to the correct cards
-            logger.debug(f"Removing cards {first} to {last} from the current page.")
-            for item in self.card_items:
-                # Identify the cards by their internal index. The list position is arbitrary.
-                # Update the positions of the remaining cards later, when their new position is known
-                if first <= item.index.row() <= last:
-                    self.removeItem(item)
-
-    @Slot(QModelIndex)
-    def on_rows_removed(self, parent: QModelIndex):
-        if not parent.isValid():
-            # Page removed. Update the page number text, as it contains the total number of pages
-            self._update_page_number_text()
-        if parent.isValid() and parent.row() == self.selected_page.row():
-            self.update_card_positions()
-            self.update_card_bleeds()
-
-    @Slot(QModelIndex, int, int, QModelIndex)
-    def on_rows_about_to_be_moved(self, parent: QModelIndex, start: int, end: int, destination: QModelIndex):
-        source_page_row = parent.row()
-        current_page_row = self.selected_page.row()
-        destination_page_row = destination.row()
-        if source_page_row == current_page_row != destination_page_row:
-            # Cards moved away are treated as if they were deleted
-            logger.debug("Cards moved away from the currently shown page, calling card removal handler.")
-            self.on_rows_about_to_be_removed(parent, start, end)
-
-    @Slot(QModelIndex, int, int, QModelIndex, int)
-    def on_rows_moved(self, parent: QModelIndex, start: int, end: int, destination: QModelIndex, row: int):
-        source_page_row = parent.row()
-        current_page_row = self.selected_page.row()
-        destination_page_row = destination.row()
-        if not parent.isValid():
-            # Moved pages around. Needs to update the current page text
-            self._update_page_number_text()
-            return
-        # Parent is valid, thus [start, end] point to cards on it
-        if source_page_row != current_page_row == destination_page_row:
-            # Cards moved onto the current page are treated as if they were added
-            logger.debug("Cards moved onto the currently shown page, calling card insertion handler.")
-            self.on_rows_inserted(destination, row, row + end - start)
-        elif source_page_row == current_page_row:
-            logger.debug("Card move affects the current page, updating positions.")
-            self.update_card_positions()
-        # Remaining cases are card moves happening "off-screen", so nothing has to be done on them.
-
-    @functools.cache
-    def _compute_position_for_image(self, index_row: int, page_type: PageType) -> QPointF:
-        """Returns the page-absolute position of the top-left pixel of the given image."""
-        page_layout: PageLayoutSettings = self.document.page_layout
-        page_width = distance_to_rounded_px(page_layout.page_width)
-        page_height = distance_to_rounded_px(page_layout.page_height)
-
-        left_margin = distance_to_rounded_px(page_layout.margin_left)
-        top_margin = distance_to_rounded_px(page_layout.margin_top)
-
-        card_size = CardSizes.for_page_type(page_type).as_qsize_px()
-        image_height: int = card_size.height()
-        image_width: int = card_size.width()
-
-        column_spacing = distance_to_rounded_px(page_layout.column_spacing)
-        row_spacing = distance_to_rounded_px(page_layout.row_spacing)
-
-        row, column = divmod(index_row, self.column_count)
-
-        # Excessively large margins may shift the page content off-center. Clamp the borders to the non-negative range
-        # to avoid clipping images off
-        left_border = max(
-            page_width - image_width * self.column_count - column_spacing * (self.column_count - 1),
-            0
-        ) / 2
-        top_border = max(
-            page_height - image_height * self.row_count - row_spacing * (self.row_count - 1),
-            0
-        ) / 2
-
-        left_border = max(left_border, left_margin)
-        top_border = max(top_border, top_margin)
-        if RenderMode.IMPLICIT_MARGINS in self.render_mode:
-            left_border -= left_margin
-            top_border -= top_margin
-
-        x = left_border + (image_width + column_spacing) * column + self.x_offset
-        y = top_border + (image_height + row_spacing) * row
-        return QPointF(
-            x,
-            y,
-        )
-
-    def update_card_bleeds(self):
-        full_bleed = self.document.page_layout.card_bleed
-        full_bleed_px = distance_to_rounded_px(full_bleed)
-        inner_bleed_h_px = distance_to_rounded_px(min(self.document.page_layout.row_spacing/2, full_bleed))
-        inner_bleed_v_px = distance_to_rounded_px(min(self.document.page_layout.column_spacing/2, full_bleed))
-        for item in self.card_items:
-            neighbors = self._has_neighbors(item)
-            item.bleeds.update_bleeds(
-                inner_bleed_h_px if neighbors.top else full_bleed_px,
-                inner_bleed_h_px if neighbors.bottom else full_bleed_px,
-                inner_bleed_v_px if neighbors.left else full_bleed_px,
-                inner_bleed_v_px if neighbors.right else full_bleed_px,
-            )
-
-    def _has_neighbors(self, item: CardItem) -> NeighborsPresent:
-        index_row = item.index.row()
-        cards_on_page = self.document.rowCount(self.selected_page)
-        return NeighborsPresent(
-            # There is a card above, iff the card's row > 1, i.e. there are at least column_count cards before it
-            index_row >= self.column_count,
-            # There is a card below, iff there are at least column_count more cards on the page
-            index_row + self.column_count < cards_on_page,
-            # There is a card on the left, iff the row modulo column_count is non-zero
-            index_row % self.column_count > 0,
-            # There is a card on the right, iff there is an additional card, and this is not on the right-most column.
-            index_row % self.column_count + 1 != self.column_count and index_row + 1 < cards_on_page
-        )
 
     def _compute_grid_origin(self, grid: CardGridItem) -> QPointF:
         """Returns the top left of the card grid or cut marker line grid."""

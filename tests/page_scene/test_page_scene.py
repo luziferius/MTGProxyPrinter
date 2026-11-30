@@ -392,7 +392,7 @@ def test_compacting_document_moves_cards_onto_currently_shown_page(page_scene: P
     document.apply(ActionCompactDocument())
 
     assert_that(
-        page_scene.card_items,
+        page_scene._card_grid._card_items,
         has_length(page_capacity)
     )
 
@@ -413,7 +413,7 @@ def test_sharp_corners(page_scene: PageScene, draw_sharp_corners: bool, color: Q
     card = create_card_with_pixmap("Something", color=color)
     document.apply(ActionAddCard(card))
 
-    pixmap_item = page_scene.card_items[0].card_pixmap_item
+    pixmap_item = page_scene._card_grid._card_items[0].card_pixmap_item
     top_left = pixmap_item.scenePos().toPoint()
     right, down = QPoint(card.image_file.width()-1, 0), QPoint(0, card.image_file.height()-1)
 
@@ -435,7 +435,7 @@ def test_card_item_origin_equals_pixmap_origin(page_scene: PageScene, card_bleed
     document.page_layout_changed.emit(document.page_layout)
     card = create_card_with_pixmap("Something", color=QColorConstants.Black)
     document.apply(ActionAddCard(card))
-    item = page_scene.card_items[0]
+    item = page_scene._card_grid._card_items[0]
     assert_that(
         item.scenePos(), is_(equal_to(item.card_pixmap_item.scenePos()))
     )
@@ -469,8 +469,8 @@ def test_card_item_origin_equals_pixmap_origin(page_scene: PageScene, card_bleed
 ])
 def test__has_neighbors(page_scene: PageScene, cards: int, neighbors: list[NeighborsPresent]):
     page_scene.document.apply(ActionAddCard(create_card_with_pixmap("Something", color=QColorConstants.Black), cards))
-    for index, item, expected in zip(range(cards), page_scene.card_items, neighbors):
-        assert_that(page_scene._has_neighbors(item), is_(equal_to(expected)), f"Broken {index=}")
+    for index, item, expected in zip(range(cards), page_scene._card_grid._card_items, neighbors):
+        assert_that(page_scene._card_grid._has_neighbors(item), is_(equal_to(expected)), f"Broken {index=}")
 
 
 @pytest.mark.parametrize("color", [QColorConstants.Black, QColorConstants.Cyan])
@@ -495,7 +495,7 @@ def test_card_bleed_with_single_card(
     v_12 = QPoint(0, 12)
     v_13 = QPoint(0, 13)
 
-    top_left = page_scene.card_items[0].scenePos().toPoint()
+    top_left = page_scene._card_grid._card_items[0].scenePos().toPoint()
     top_right = top_left + right
     bottom_left = top_left + down
     bottom_right = top_left + right+down
@@ -592,8 +592,8 @@ def test_card_bleed_with_two_cards(page_scene: PageScene, column_spacing: Quanti
     v_1 = QPoint(0, 1)
     v_12 = QPoint(0, 12)
     v_13 = QPoint(0, 13)
-
-    top_left = page_scene.card_items[0].scenePos().toPoint()
+    card_items = page_scene._card_grid._card_items
+    top_left = card_items[0].scenePos().toPoint()
     top_right = top_left + right
     bottom_left = top_left + down
     bottom_right = top_left + right + down
@@ -675,7 +675,7 @@ def test_card_bleed_with_two_cards(page_scene: PageScene, column_spacing: Quanti
 
     # Right card
     
-    top_left = page_scene.card_items[1].scenePos().toPoint()
+    top_left = card_items[1].scenePos().toPoint()
     top_right = top_left + right
     bottom_left = top_left + down
     bottom_right = top_left + right + down
