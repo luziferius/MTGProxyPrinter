@@ -158,7 +158,10 @@ class CardGridItem(QGraphicsItemGroup, QGraphicsObject):
             card_width, column_spacing, page_layout.compute_page_column_count(page_type))
         y_positions = self._compute_positions_on_axis(
             card_height, row_spacing, page_layout.compute_page_row_count(page_type))
-        return list(starmap(QPointF, product(x_positions, y_positions)))
+        return sorted(
+            starmap(QPointF, product(x_positions, y_positions)),
+            key=lambda point: (point.y(), point.x())
+        )
 
     @staticmethod
     def _compute_positions_on_axis(card_size: int, spacing_size: int, count: int) -> list[int]:
