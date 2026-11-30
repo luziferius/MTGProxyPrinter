@@ -116,6 +116,7 @@ class PageScene(QGraphicsScene):
         item = CardGridItem(document, render_mode)
         origin_point = self._compute_grid_origin(item)
         item.setPos(origin_point)
+        self.addItem(item)
         return item
 
     def _create_print_marker_items(self) -> list[BullseyeMarkItem | CutMarkAngleItem | CutMarkSquareItem]:
