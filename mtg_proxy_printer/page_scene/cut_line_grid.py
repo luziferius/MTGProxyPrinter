@@ -15,7 +15,7 @@
 import typing
 from typing import Callable
 
-from PySide6.QtCore import Slot, QPersistentModelIndex, Qt
+from PySide6.QtCore import Slot, QModelIndex, QPersistentModelIndex, Qt
 from PySide6.QtWidgets import QGraphicsObject, QGraphicsItem, QGraphicsLineItem, QApplication, QGraphicsItemGroup
 from PySide6.QtGui import QPen, QPalette, QColorConstants
 
@@ -56,6 +56,7 @@ class CutLineGridItem(QGraphicsItemGroup, QGraphicsObject):
         self.grid_width = self.grid_height = 0  # type: int
         document.page_layout_changed.connect(self.on_page_layout_changed)
         document.current_page_changed.connect(self.on_current_page_changed)
+        document.page_type_changed.connect(self.on_page_type_changed)
         self.on_page_layout_changed(document.page_layout)
         self.on_current_page_changed(document.get_current_page_index())
         logger.debug(f"Created {self.__class__.__name__} instance with grid for {page_type}")
@@ -100,8 +101,14 @@ class CutLineGridItem(QGraphicsItemGroup, QGraphicsObject):
         for item in self._line_items:
             item.setPen(pen)
 
+    @Slot(QModelIndex)
+    def on_page_type_changed(self, index: QModelIndex):
+        model: Document = index.model()
+        if model.get_current_page_index().row() == index.row():
+            self.on_current_page_changed(index)
+
     @Slot(QPersistentModelIndex)
-    def on_current_page_changed(self, selected_page: QPersistentModelIndex):
+    def on_current_page_changed(self, selected_page: QModelIndex | QPersistentModelIndex):
         """Updates the cut line visibility, when the currently selected page changes."""
         current_page_type: PageType = selected_page.data(ItemDataRole.UserRole)
         this_grid_applies_to_new_page = (

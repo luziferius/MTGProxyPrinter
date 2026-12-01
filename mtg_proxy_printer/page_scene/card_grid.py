@@ -28,6 +28,7 @@ from mtg_proxy_printer.model.document_page import PageColumns
 from mtg_proxy_printer.model.page_layout import PageLayoutSettings
 from mtg_proxy_printer.units_and_sizes import PageType, CardSizes, distance_to_rounded_px
 from mtg_proxy_printer.logger import get_logger
+from ..model.card import Card
 
 logger = get_logger(__name__)
 del get_logger
@@ -208,10 +209,15 @@ class CardGridItem(QGraphicsItemGroup, QGraphicsObject):
     def on_rows_inserted(self, parent: QModelIndex, first: int, last: int):
         if not (_is_valid_page_index(parent) and parent.row() == self.selected_page.row()):
             return
+        model = parent.model()
+        if not self._card_items:
+            # The page was previously empty. Update the page type
+            card: Card = model.index(0, PageColumns.Image, parent).data(ItemDataRole.UserRole)
+            self._page_type = PageType.OVERSIZED if card.size == CardSizes.OVERSIZED else PageType.REGULAR
         inserted_cards = last - first + 1
         needs_reorder = first + inserted_cards < self.document.rowCount(parent)
         logger.debug(f"Added {inserted_cards} cards to the currently shown page, drawing them.")
-        model = parent.model()
+
         for new in range(first, last + 1):
             self.draw_card(model.index(new, PageColumns.Image, parent))
         if needs_reorder:
