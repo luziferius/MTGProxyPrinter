@@ -85,16 +85,14 @@ class CardGridItem(QGraphicsItemGroup, QGraphicsObject):
 
     @property
     def grid_width(self) -> int:
-        bottom_right = self._card_positions[self._page_type][-1]
-        x = bottom_right.x()
+        positions = self._card_positions[self._page_type]
+        x = max(pos.x() for pos in positions)
         card_width = distance_to_rounded_px(CardSizes.for_page_type(self._page_type).width)
         return round(x + card_width)
 
     @property
     def column_count(self):
-        positions = self._card_positions[self._page_type]
-        first_row_remainder = itertools.takewhile(lambda pos: pos.x(), positions[1:])
-        return 1 + sum(1 for _ in first_row_remainder)
+        return self.document.page_layout.compute_page_column_count(self._page_type)
 
     def update_line_pen(self):
         for grid in self._cut_line_grids.values():
@@ -163,10 +161,8 @@ class CardGridItem(QGraphicsItemGroup, QGraphicsObject):
             card_width, column_spacing, page_layout.compute_page_column_count(page_type))
         y_positions = self._compute_positions_on_axis(
             card_height, row_spacing, page_layout.compute_page_row_count(page_type))
-        return sorted(
-            starmap(QPointF, product(x_positions, y_positions)),
-            key=lambda point: (point.y(), point.x())
-        )
+        sort_key = lambda point: (point.y(), point.x())
+        return sorted(starmap(QPointF, product(x_positions, y_positions)), key=sort_key)
 
     @staticmethod
     def _compute_positions_on_axis(card_size: int, spacing_size: int, count: int) -> list[int]:
