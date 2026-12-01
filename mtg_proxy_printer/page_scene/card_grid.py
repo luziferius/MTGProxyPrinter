@@ -14,7 +14,6 @@
 #  along with this program. If not, see <http://www.gnu.org/licenses/>.
 from itertools import starmap, product
 
-import itertools
 from PySide6.QtCore import Slot, QPersistentModelIndex, Qt, QPointF, QModelIndex, QItemSelectionModel
 from PySide6.QtWidgets import QGraphicsObject, QGraphicsItem, QGraphicsItemGroup
 from PySide6.QtGui import QPalette
@@ -161,8 +160,11 @@ class CardGridItem(QGraphicsItemGroup, QGraphicsObject):
             card_width, column_spacing, page_layout.compute_page_column_count(page_type))
         y_positions = self._compute_positions_on_axis(
             card_height, row_spacing, page_layout.compute_page_row_count(page_type))
-        sort_key = lambda point: (point.y(), point.x())
-        return sorted(starmap(QPointF, product(x_positions, y_positions)), key=sort_key)
+        # NOTE: simply flipping the x sign implements right-to-left ordering: lambda point: (point.y(), -point.x())
+        return sorted(
+            starmap(QPointF, product(x_positions, y_positions)),
+            key=lambda point: (point.y(), point.x())
+        )
 
     @staticmethod
     def _compute_positions_on_axis(card_size: int, spacing_size: int, count: int) -> list[int]:
