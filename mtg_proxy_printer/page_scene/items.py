@@ -330,6 +330,7 @@ class CardItem(QGraphicsItemGroup):
     def _draw_content(self):
         items = itertools.chain(self.corners, self.bleeds, [self.card_pixmap_item, self.watermark_item])
         for item in items:
+            item.setParentItem(self)
             self.addToGroup(item)
 
     @Slot(QItemSelection, QItemSelection)
