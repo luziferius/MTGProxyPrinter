@@ -114,10 +114,10 @@ class ActionAddCard(DocumentAction):
         old_page_type = page.page_type()
         page += (card for _ in range(cards_inserted))
         logger.debug(f"After insert, page contains {len(page)} images.")
-        document.endInsertRows()
         if old_page_type != (new_page_type := page.page_type()):
             logger.debug(f"Page type of page {page_number} changed from {old_page_type} to {new_page_type}")
             document.page_type_changed.emit(page_index)
+        document.endInsertRows()
         logger.debug(f'Added {cards_inserted} × "{card.name}" to page {page_number}')
         return cards_inserted
 
@@ -195,10 +195,10 @@ class ActionRemoveCards(DocumentAction):
             document.beginRemoveRows(page_index, lower, upper)
             self.removed_cards.append(page[lower:upper+1])
             del page[lower:upper+1]
+            if page.page_type() != old_page_type:
+                document.page_type_changed.emit(document.index(self.page_number, 0))
             document.endRemoveRows()
         self.removed_cards.reverse()
-        if page.page_type() != old_page_type:
-            document.page_type_changed.emit(document.index(self.page_number, 0))
         return super().apply(document)
 
     def undo(self, document: "Document") -> Self:
