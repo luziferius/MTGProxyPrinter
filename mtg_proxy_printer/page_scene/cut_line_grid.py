@@ -13,6 +13,7 @@
 #  You should have received a copy of the GNU General Public License
 #  along with this program. If not, see <http://www.gnu.org/licenses/>.
 import typing
+from itertools import chain
 from typing import Callable
 
 from PySide6.QtCore import Slot, QModelIndex, QPersistentModelIndex, Qt
@@ -52,7 +53,8 @@ class CutLineGridItem(QGraphicsItemGroup, QGraphicsObject):
         self.page_type = page_type
         self.document = document
         self.render_mode = render_mode
-        self._line_items: list[QGraphicsLineItem] = []
+        self._horizontal_lines: list[QGraphicsLineItem] = []
+        self._vertical_lines: list[QGraphicsLineItem] = []
         self.grid_width = self.grid_height = 0  # type: int
         document.page_layout_changed.connect(self.on_page_layout_changed)
         document.current_page_changed.connect(self.on_current_page_changed)
@@ -60,6 +62,10 @@ class CutLineGridItem(QGraphicsItemGroup, QGraphicsObject):
         self.on_page_layout_changed(document.page_layout)
         self.on_current_page_changed(document.get_current_page_index())
         logger.debug(f"Created {self.__class__.__name__} instance with grid for {page_type}")
+
+    @property
+    def _line_items(self):
+        return chain(self._horizontal_lines, self._vertical_lines)
 
     @Slot(PageLayoutSettings)
     def on_page_layout_changed(self, new_layout: PageLayoutSettings):
@@ -93,7 +99,8 @@ class CutLineGridItem(QGraphicsItemGroup, QGraphicsObject):
             # This function accepts None, the suppressed linter warning is an error in the type annotations
             # noinspection bad-argument-type
             item.setParentItem(None)
-        self._line_items.clear()
+        self._horizontal_lines.clear()
+        self._vertical_lines.clear()
 
     def update_line_pen(self) -> None:
         """Update the line pen for all contained line items"""
@@ -127,13 +134,13 @@ class CutLineGridItem(QGraphicsItemGroup, QGraphicsObject):
         line = QGraphicsLineItem(0, -length/2, 0, length, self)
         line.setPen(pen)
         line.setX(column_px)
-        self._line_items.append(line)
+        self._vertical_lines.append(line)
 
     def _draw_horizontal_line(self, row_px: float | int, length: float | int, pen: QPen) -> None:
         line = QGraphicsLineItem(-length/2, 0, length, 0, self)
         line.setPen(pen)
         line.setY(row_px)
-        self._line_items.append(line)
+        self._horizontal_lines.append(line)
 
     @staticmethod
     def _compute_positions(card_size: int, spacing_size: int, count: int) -> list[int]:
