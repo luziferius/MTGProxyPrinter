@@ -13,17 +13,22 @@
 #  You should have received a copy of the GNU General Public License
 #  along with this program. If not, see <http://www.gnu.org/licenses/>.
 
+from PySide6.QtCore import Qt
+
 import pytest
 from hamcrest import *
 
 from mtg_proxy_printer.model.document import Document
-from mtg_proxy_printer.document_controller.card_actions import ActionAddCard
+from mtg_proxy_printer.document_controller.card_actions import ActionAddCard, ActionRemoveCards
 from mtg_proxy_printer.document_controller.page_actions import ActionNewPage
 from mtg_proxy_printer.page_scene.enums import RenderMode
 from mtg_proxy_printer.units_and_sizes import PageType, unit_registry as ur, Quantity, CardSizes
 from mtg_proxy_printer.page_scene.cut_line_grid import CutLineGridItem
 
 from tests.helpers import create_card_with_pixmap
+
+ItemDataRole = Qt.ItemDataRole
+
 
 @pytest.mark.parametrize("page_type, spacing, expected", [
     (PageType.REGULAR, 0*ur.mm, [0.0, 745.0, 1490.0, 2235.0]),
@@ -56,7 +61,7 @@ def test_horizontal_positions(
 
 
 @pytest.fixture()
-def document_2_pages(document_light: Document) -> Document:
+def document_3_pages(document_light: Document) -> Document:
     ActionAddCard(create_card_with_pixmap("Regular", CardSizes.REGULAR)).apply(document_light)
     ActionAddCard(create_card_with_pixmap("Oversized", CardSizes.OVERSIZED)).apply(document_light)
     ActionNewPage().apply(document_light)
@@ -88,8 +93,41 @@ def document_2_pages(document_light: Document) -> Document:
     ("None", 2, PageType.OVERSIZED, False),
     ("None", 2, PageType.UNDETERMINED, False),
 ])
-def test_visibility(document_2_pages: Document, cut_marker_style: str, page: int, grid_size: PageType, expected) -> None:
-    document_2_pages.page_layout.cut_marker_style = cut_marker_style
-    grid = CutLineGridItem(document_2_pages, grid_size, RenderMode.ON_PAPER)
-    document_2_pages.set_currently_edited_page(document_2_pages.pages[page])
+def test_visibility(document_3_pages: Document, cut_marker_style: str, page: int, grid_size: PageType, expected) -> None:
+    document_3_pages.page_layout.cut_marker_style = cut_marker_style
+    grid = CutLineGridItem(document_3_pages, grid_size, RenderMode.ON_PAPER)
+    document_3_pages.set_currently_edited_page(document_3_pages.pages[page])
     assert_that(grid.isVisible(), is_(expected))
+
+
+@pytest.mark.parametrize("cut_marker_style, page_type, expected", [
+    ("Solid", PageType.REGULAR, True),
+    ("None", PageType.REGULAR, False),
+    ("Solid", PageType.OVERSIZED, True),
+    ("None", PageType.OVERSIZED, False),
+])
+def test_adding_card_updates_grid_visibility(document_3_pages: Document, cut_marker_style: str, page_type: PageType, expected: bool) -> None:
+    document_3_pages.page_layout.cut_marker_style = cut_marker_style
+    document_3_pages.set_currently_edited_page(document_3_pages.pages[2])
+    previous_grid = CutLineGridItem(document_3_pages, PageType.UNDETERMINED, RenderMode.ON_PAPER)
+    new_grid = CutLineGridItem(document_3_pages, page_type, RenderMode.ON_PAPER)
+    card = create_card_with_pixmap("Card", CardSizes.for_page_type(page_type))
+    ActionAddCard(card, target_page=2).apply(document_3_pages)
+    assert_that(previous_grid.isVisible(), is_(False), "UNDETERMINED grid not properly hidden")
+    assert_that(new_grid.isVisible(), is_(expected))
+
+
+@pytest.mark.parametrize("cut_marker_style, page, expected", [
+    ("Solid", 0, True),
+    ("Solid", 1, True),
+    ("None", 0, False),
+    ("None", 1, False),
+])
+def test_removing_card_updates_grid_visibility(document_3_pages: Document, cut_marker_style: str, page: int, expected: bool) -> None:
+    document_3_pages.page_layout.cut_marker_style = cut_marker_style
+    document_3_pages.set_currently_edited_page(document_3_pages.pages[page])
+    previous_grid = CutLineGridItem(document_3_pages, document_3_pages.index(page, 0).data(ItemDataRole.UserRole), RenderMode.ON_PAPER)
+    new_grid = CutLineGridItem(document_3_pages, PageType.UNDETERMINED, RenderMode.ON_PAPER)
+    ActionRemoveCards([0], page).apply(document_3_pages)
+    assert_that(previous_grid.isVisible(), is_(False), "previous grid not properly hidden")
+    assert_that(new_grid.isVisible(), is_(expected))
