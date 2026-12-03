@@ -171,7 +171,7 @@ class PaletteIconTheme(QObject):
 
     cache_directory:
         Parent directory in which generated themes are stored. Defaults to a
-        subdirectory of QStandardPaths.CacheLocation.
+        subdirectory data_directories.user_cache_path.
 
     The source theme is read once. Generated themes are reused across runs
     when both their source content and palette colors match.
