@@ -70,17 +70,23 @@ def document_2_pages(document_light: Document) -> Document:
 @pytest.mark.parametrize("cut_marker_style, page, grid_size, expected", [
     ("Solid", 0, PageType.REGULAR, True),
     ("Solid", 0, PageType.OVERSIZED, False),
+    ("Solid", 0, PageType.UNDETERMINED, False),
     ("Solid", 1, PageType.REGULAR, False),
     ("Solid", 1, PageType.OVERSIZED, True),
-    ("Solid", 2, PageType.REGULAR, True),
+    ("Solid", 1, PageType.UNDETERMINED, False),
+    ("Solid", 2, PageType.REGULAR, False),
     ("Solid", 2, PageType.OVERSIZED, False),
+    ("Solid", 2, PageType.UNDETERMINED, True),
 
     ("None", 0, PageType.REGULAR, False),
     ("None", 0, PageType.OVERSIZED, False),
+    ("None", 0, PageType.UNDETERMINED, False),
     ("None", 1, PageType.REGULAR, False),
     ("None", 1, PageType.OVERSIZED, False),
+    ("None", 1, PageType.UNDETERMINED, False),
     ("None", 2, PageType.REGULAR, False),
     ("None", 2, PageType.OVERSIZED, False),
+    ("None", 2, PageType.UNDETERMINED, False),
 ])
 def test_visibility(document_2_pages: Document, cut_marker_style: str, page: int, grid_size: PageType, expected) -> None:
     document_2_pages.page_layout.cut_marker_style = cut_marker_style

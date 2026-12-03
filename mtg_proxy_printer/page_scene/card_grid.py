@@ -106,7 +106,7 @@ class CardGridItem(QGraphicsItemGroup, QGraphicsObject):
     def _create_cut_line_grids(self, document: Document, render_mode: RenderMode) -> dict[PageType, CutLineGridItem]:
         cut_line_grids = {
             page_type: CutLineGridItem(document, page_type, render_mode, parent=self)
-            for page_type in (PageType.REGULAR, PageType.OVERSIZED)
+            for page_type in (PageType.REGULAR, PageType.OVERSIZED, PageType.UNDETERMINED)
         }
         return cut_line_grids
 

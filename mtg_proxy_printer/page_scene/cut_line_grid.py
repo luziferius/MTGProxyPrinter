@@ -117,10 +117,7 @@ class CutLineGridItem(QGraphicsItemGroup, QGraphicsObject):
     def on_current_page_changed(self, selected_page: QModelIndex | QPersistentModelIndex):
         """Updates the cut line visibility, when the currently selected page changes."""
         current_page_type: PageType = selected_page.data(ItemDataRole.UserRole)
-        this_grid_applies_to_new_page = (
-            (current_page_type == self.page_type) or
-            (current_page_type == PageType.UNDETERMINED and self.page_type == PageType.REGULAR)
-        )
+        this_grid_applies_to_new_page = current_page_type == self.page_type
         should_draw_grid = self.document.page_layout.draw_cut_markers and this_grid_applies_to_new_page
         self.setVisible(should_draw_grid)
 
