@@ -56,6 +56,7 @@ class CutLineGridItem(QGraphicsItemGroup, QGraphicsObject):
         self._horizontal_lines: list[QGraphicsLineItem] = []
         self._vertical_lines: list[QGraphicsLineItem] = []
         self.grid_width = self.grid_height = 0  # type: int
+        self._draw_cut_markers_enabled: bool = document.page_layout.draw_cut_markers
         document.page_layout_changed.connect(self.on_page_layout_changed)
         document.current_page_changed.connect(self.on_current_page_changed)
         document.page_type_changed.connect(self.on_page_type_changed)
@@ -75,8 +76,9 @@ class CutLineGridItem(QGraphicsItemGroup, QGraphicsObject):
         self._delete_child_items()
         layer = RenderLayers.CUT_LINES_ABOVE if new_layout.cut_marker_draw_above_cards else RenderLayers.CUT_LINES_BELOW
         self.setZValue(layer.value)
-        # Use opacity == 0 to fully hide the grid if cut markers are disabled
-        self.setOpacity(new_layout.draw_cut_markers)
+        self._draw_cut_markers_enabled = new_layout.draw_cut_markers
+        self.on_current_page_changed(self.document.get_current_page_index())
+        self.setVisible(new_layout.draw_cut_markers)
         card_size = CardSizes.for_page_type(self.page_type).as_qsize_px()
         row_spacing = distance_to_rounded_px(new_layout.row_spacing)
         column_spacing = distance_to_rounded_px(new_layout.column_spacing)
@@ -122,7 +124,7 @@ class CutLineGridItem(QGraphicsItemGroup, QGraphicsObject):
             (current_page_type == self.page_type) or
             (current_page_type == PageType.UNDETERMINED and self.page_type == PageType.REGULAR)
         )
-        self.setVisible(this_grid_applies_to_new_page)
+        self.setVisible(this_grid_applies_to_new_page and self._draw_cut_markers_enabled)
 
     @staticmethod
     def _get_line_lengths(page_layout: PageLayoutSettings) -> tuple[float, float]:

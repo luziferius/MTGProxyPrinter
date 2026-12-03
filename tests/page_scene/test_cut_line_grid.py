@@ -17,14 +17,13 @@ import pytest
 from hamcrest import *
 
 from mtg_proxy_printer.model.document import Document
+from mtg_proxy_printer.document_controller.card_actions import ActionAddCard
+from mtg_proxy_printer.document_controller.page_actions import ActionNewPage
 from mtg_proxy_printer.page_scene.enums import RenderMode
-from mtg_proxy_printer.units_and_sizes import PageType, unit_registry as ur, Quantity
+from mtg_proxy_printer.units_and_sizes import PageType, unit_registry as ur, Quantity, CardSizes
 from mtg_proxy_printer.page_scene.cut_line_grid import CutLineGridItem
 
-
-def _create_grid(document: Document, page_type: PageType) -> CutLineGridItem:
-    return CutLineGridItem(document, page_type, RenderMode.ON_PAPER)
-
+from tests.helpers import create_card_with_pixmap
 
 @pytest.mark.parametrize("page_type, spacing, expected", [
     (PageType.REGULAR, 0*ur.mm, [0.0, 745.0, 1490.0, 2235.0]),
@@ -34,7 +33,7 @@ def _create_grid(document: Document, page_type: PageType) -> CutLineGridItem:
 ])
 def test_vertical_positions(
         document_light: Document, page_type: PageType, spacing: Quantity, expected: list[int]) -> None:
-    grid = _create_grid(document_light, page_type)
+    grid = CutLineGridItem(document_light, page_type, RenderMode.ON_PAPER)
     grid.document.page_layout.column_spacing = spacing
     grid.document.page_layout_changed.emit(grid.document.page_layout)
     positions = [line.x() for line in grid._vertical_lines]
@@ -49,8 +48,42 @@ def test_vertical_positions(
 ])
 def test_horizontal_positions(
         document_light: Document, page_type: PageType, spacing: Quantity, expected: list[int]) -> None:
-    grid = _create_grid(document_light, page_type)
+    grid = CutLineGridItem(document_light, page_type, RenderMode.ON_PAPER)
     grid.document.page_layout.row_spacing = spacing
     grid.document.page_layout_changed.emit(grid.document.page_layout)
     positions = [line.y() for line in grid._horizontal_lines]
     assert_that(positions, contains_exactly(*expected), f"Got: {positions}")
+
+
+@pytest.fixture()
+def document_2_pages(document_light: Document) -> Document:
+    ActionAddCard(create_card_with_pixmap("Regular", CardSizes.REGULAR)).apply(document_light)
+    ActionAddCard(create_card_with_pixmap("Oversized", CardSizes.OVERSIZED)).apply(document_light)
+    ActionNewPage().apply(document_light)
+    assert_that(document_light.rowCount(), is_(3), "Test setup failed")
+    assert_that(document_light.pages[0].page_type(), is_(PageType.REGULAR), "Test setup failed")
+    assert_that(document_light.pages[1].page_type(), is_(PageType.OVERSIZED), "Test setup failed")
+    assert_that(document_light.pages[2].page_type(), is_(PageType.UNDETERMINED), "Test setup failed")
+    return document_light
+
+
+@pytest.mark.parametrize("cut_marker_style, page, grid_size, expected", [
+    ("Solid", 0, PageType.REGULAR, True),
+    ("Solid", 0, PageType.OVERSIZED, False),
+    ("Solid", 1, PageType.REGULAR, False),
+    ("Solid", 1, PageType.OVERSIZED, True),
+    ("Solid", 2, PageType.REGULAR, True),
+    ("Solid", 2, PageType.OVERSIZED, False),
+
+    ("None", 0, PageType.REGULAR, False),
+    ("None", 0, PageType.OVERSIZED, False),
+    ("None", 1, PageType.REGULAR, False),
+    ("None", 1, PageType.OVERSIZED, False),
+    ("None", 2, PageType.REGULAR, False),
+    ("None", 2, PageType.OVERSIZED, False),
+])
+def test_visibility(document_2_pages: Document, cut_marker_style: str, page: int, grid_size: PageType, expected) -> None:
+    document_2_pages.page_layout.cut_marker_style = cut_marker_style
+    grid = CutLineGridItem(document_2_pages, grid_size, RenderMode.ON_PAPER)
+    document_2_pages.set_currently_edited_page(document_2_pages.pages[page])
+    assert_that(grid.isVisible(), is_(expected))
