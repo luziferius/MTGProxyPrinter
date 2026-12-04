@@ -28,13 +28,13 @@ from mtg_proxy_printer.page_scene.cut_line_grid import CutLineGridItem
 from tests.helpers import create_card_with_pixmap
 
 ItemDataRole = Qt.ItemDataRole
-
+mm = ur.mm
 
 @pytest.mark.parametrize("page_type, spacing, expected", [
-    (PageType.REGULAR, 0*ur.mm, [0.0, 745.0, 1490.0, 2235.0]),
-    (PageType.OVERSIZED, 0*ur.mm, [0.0, 1040.0, 2080.0]),
-    (PageType.REGULAR, 1*ur.mm, [0.0, 745.0, 757.0, 1502.0, 1514.0, 2259.0]),
-    (PageType.OVERSIZED, 1*ur.mm, [0.0, 1040.0, 1052.0, 2092.0]),
+    (PageType.REGULAR, 0*mm, [0.0, 745.0, 1490.0, 2235.0]),
+    (PageType.OVERSIZED, 0*mm, [0.0, 1040.0, 2080.0]),
+    (PageType.REGULAR, 1*mm, [0.0, 745.0, 757.0, 1502.0, 1514.0, 2259.0]),
+    (PageType.OVERSIZED, 1*mm, [0.0, 1040.0, 1052.0, 2092.0]),
 ])
 def test_vertical_positions(
         document_light: Document, page_type: PageType, spacing: Quantity, expected: list[int]) -> None:
@@ -46,10 +46,10 @@ def test_vertical_positions(
 
 
 @pytest.mark.parametrize("page_type, spacing, expected", [
-    (PageType.REGULAR, 0*ur.mm, [0.0, 1040.0, 2080.0, 3120.0]),
-    (PageType.OVERSIZED, 0*ur.mm, [0.0, 1490.0, 2980.0]),
-    (PageType.REGULAR, 1*ur.mm, [0.0, 1040.0, 1052.0, 2092.0, 2104.0, 3144.0]),
-    (PageType.OVERSIZED, 1*ur.mm, [0.0, 1490.0, 1502.0, 2992.0]),
+    (PageType.REGULAR, 0*mm, [0.0, 1040.0, 2080.0, 3120.0]),
+    (PageType.OVERSIZED, 0*mm, [0.0, 1490.0, 2980.0]),
+    (PageType.REGULAR, 1*mm, [0.0, 1040.0, 1052.0, 2092.0, 2104.0, 3144.0]),
+    (PageType.OVERSIZED, 1*mm, [0.0, 1490.0, 1502.0, 2992.0]),
 ])
 def test_horizontal_positions(
         document_light: Document, page_type: PageType, spacing: Quantity, expected: list[int]) -> None:
@@ -131,3 +131,15 @@ def test_removing_card_updates_grid_visibility(document_3_pages: Document, cut_m
     ActionRemoveCards([0], page).apply(document_3_pages)
     assert_that(previous_grid.isVisible(), is_(False), "previous grid not properly hidden")
     assert_that(new_grid.isVisible(), is_(expected))
+
+
+@pytest.mark.parametrize("page_type, column_spacing, expected", [
+    (PageType.REGULAR, 0*mm, 3*745),
+    (PageType.REGULAR, 1*mm, 3*745+2*12),
+    (PageType.OVERSIZED, 0*mm, 2*1040),
+    (PageType.OVERSIZED, 1*mm, 2*1040+1*12),
+])
+def test_grid_width(document_3_pages: Document, page_type: PageType, column_spacing: Quantity, expected: int) -> None:
+    document_3_pages.page_layout.column_spacing = column_spacing
+    grid = CutLineGridItem(document_3_pages, page_type, RenderMode.ON_PAPER)
+    assert_that(grid.grid_width, is_(expected))
