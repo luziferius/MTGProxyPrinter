@@ -35,7 +35,12 @@ mm = ur.mm
     (PageType.REGULAR, 1*mm, 0*mm,
      [P(0, 0), P(745, 0), P(1490, 0), P(0, 1052), P(745, 1052), P(1490, 1052), P(0, 2104), P(745, 2104), P(1490, 2104), ]),
 
-
+    (PageType.OVERSIZED, 0*mm, 0*mm,
+     [P(0, 0), P(1040, 0), P(0, 1490), P(1040, 1490), ]),
+    (PageType.OVERSIZED, 0*mm, 1*mm,
+     [P(0, 0), P(1052, 0), P(0, 1490), P(1052, 1490), ]),
+    (PageType.OVERSIZED, 1*mm, 0*mm,
+     [P(0, 0), P(1040, 0), P(0, 1502), P(1040, 1502), ]),
 ])
 def test_vertical_positions(
         document_light: Document, page_type: PageType, row_spacing: Quantity, column_spacing: Quantity, expected: list[P]) -> None:

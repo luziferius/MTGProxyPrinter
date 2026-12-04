@@ -151,7 +151,7 @@ class CardGridItem(QGraphicsItemGroup, QGraphicsObject):
         return positions
 
     def _compute_grid_positions_for_type(self, page_layout: PageLayoutSettings, page_type: PageType) -> list[QPointF]:
-        card_size = CardSizes.for_page_type(self._page_type)
+        card_size = CardSizes.for_page_type(page_type)
         card_width = distance_to_rounded_px(card_size.width)
         card_height = distance_to_rounded_px(card_size.height)
         column_spacing = distance_to_rounded_px(page_layout.column_spacing)
