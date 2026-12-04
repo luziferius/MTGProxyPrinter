@@ -61,7 +61,6 @@ class CardGridItem(QGraphicsItemGroup, QGraphicsObject):
         self.document = document
         self.selection_model = selection_model
         self.selected_page = document.get_current_page_index()
-        self._page_type: PageType = self._page_type_from_document(document)
         self._cut_line_grids = self._create_cut_line_grids(document, render_mode)
         self._card_items: list[CardItem] = []
         self._card_positions: GridPositions = self._compute_grid_positions(document.page_layout)
@@ -83,6 +82,15 @@ class CardGridItem(QGraphicsItemGroup, QGraphicsObject):
         document.page_layout_changed.connect(self.on_page_layout_changed)
 
     @property
+    def selected_page(self):
+        return self._selected_page
+
+    @selected_page.setter
+    def selected_page(self, page: QPersistentModelIndex):
+        self._selected_page = page
+        self._page_type = page.data(ItemDataRole.UserRole)
+
+    @property
     def grid_width(self) -> int:
         positions = self._card_positions[self._page_type]
         x = max(pos.x() for pos in positions)
@@ -90,10 +98,10 @@ class CardGridItem(QGraphicsItemGroup, QGraphicsObject):
         return round(x + card_width)
 
     @property
-    def column_count(self):
+    def column_count(self) -> int:
         return self.document.page_layout.compute_page_column_count(self._page_type)
 
-    def update_line_pen(self):
+    def update_line_pen(self) -> None:
         for grid in self._cut_line_grids.values():
             grid.update_line_pen()
 
@@ -135,7 +143,7 @@ class CardGridItem(QGraphicsItemGroup, QGraphicsObject):
             card.setPos(positions[index])
 
     def display_page(self, index: QPersistentModelIndex):
-        self._page_type = index.data(ItemDataRole.UserRole)
+        self.selected_page = index
         self._delete_card_items()
         document = self.document
         indices = (document.index(row, 0, index) for row in range(document.rowCount(index)))

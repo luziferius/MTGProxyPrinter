@@ -30,6 +30,7 @@ from tests.helpers import create_card_with_pixmap
 ItemDataRole = Qt.ItemDataRole
 mm = ur.mm
 
+
 @pytest.mark.parametrize("page_type, spacing, expected", [
     (PageType.REGULAR, 0*mm, [0.0, 745.0, 1490.0, 2235.0]),
     (PageType.OVERSIZED, 0*mm, [0.0, 1040.0, 2080.0]),

@@ -18,9 +18,12 @@ from PySide6.QtCore import Qt, QPointF as P
 import pytest
 from hamcrest import *
 
+from helpers import create_card_with_pixmap
+from mtg_proxy_printer.document_controller.card_actions import ActionAddCard
+from mtg_proxy_printer.document_controller.page_actions import ActionNewPage
 from mtg_proxy_printer.model.document import Document
 from mtg_proxy_printer.page_scene.enums import RenderMode
-from mtg_proxy_printer.units_and_sizes import PageType, unit_registry as ur, Quantity
+from mtg_proxy_printer.units_and_sizes import PageType, unit_registry as ur, Quantity, CardSizes
 from mtg_proxy_printer.page_scene.card_grid import CardGridItem
 
 
@@ -51,3 +54,34 @@ def test_vertical_positions(
     grid.document.page_layout_changed.emit(layout)
     positions = grid._card_positions[page_type]
     assert_that(positions, contains_exactly(*expected), f"Got: {positions}")
+
+
+@pytest.fixture()
+def document_3_pages(document_light: Document) -> Document:
+    ActionAddCard(create_card_with_pixmap("Regular", CardSizes.REGULAR)).apply(document_light)
+    ActionAddCard(create_card_with_pixmap("Oversized", CardSizes.OVERSIZED)).apply(document_light)
+    ActionNewPage().apply(document_light)
+    assert_that(document_light.rowCount(), is_(3), "Test setup failed")
+    assert_that(document_light.pages[0].page_type(), is_(PageType.REGULAR), "Test setup failed")
+    assert_that(document_light.pages[1].page_type(), is_(PageType.OVERSIZED), "Test setup failed")
+    assert_that(document_light.pages[2].page_type(), is_(PageType.UNDETERMINED), "Test setup failed")
+    return document_light
+
+
+@pytest.mark.parametrize("page, column_spacing, expected", [
+    (0, 0*mm, 3*745),
+    (0, 1*mm, 3*745+2*12),
+    (1, 0*mm, 2*1040),
+    (1, 1*mm, 2*1040+1*12),
+    (2, 0*mm, 3*745),
+    (2, 1*mm, 3*745+2*12),
+])
+def test_grid_width(document_3_pages: Document, page: int, column_spacing: Quantity, expected: int) -> None:
+    grid = CardGridItem(document_3_pages, None, RenderMode.ON_PAPER)
+    document_3_pages.set_currently_edited_page(document_3_pages.pages[page])
+    layout = grid.document.page_layout
+    layout.column_spacing = column_spacing
+    grid.document.page_layout_changed.emit(layout)
+    grid.display_page(document_3_pages.get_current_page_index())
+    assert_that(grid.grid_width, is_(equal_to(expected)))
+
