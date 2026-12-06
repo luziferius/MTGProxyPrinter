@@ -160,7 +160,7 @@ def validate_database_schema(
         db_unsafe.execute("PRAGMA cell_size_check=ON\n")
         assert_that(
             db_unsafe.execute("PRAGMA integrity_check\n"),
-            contains_exactly("ok"),
+            contains_exactly(contains_exactly("ok")),
             "Database integrity check failed."
         )
 
