@@ -158,7 +158,11 @@ def validate_database_schema(
         # https://www.sqlite.org/security.html
         db_unsafe.execute("PRAGMA mmap_size=0\n")
         db_unsafe.execute("PRAGMA cell_size_check=ON\n")
-        db_unsafe.execute("PRAGMA integrity_check\n")
+        assert_that(
+            db_unsafe.execute("PRAGMA integrity_check\n"),
+            contains_exactly("ok"),
+            "Database integrity check failed."
+        )
 
     user_schema_version = db_unsafe.execute("PRAGMA user_version\n").fetchone()[0]
     try:
