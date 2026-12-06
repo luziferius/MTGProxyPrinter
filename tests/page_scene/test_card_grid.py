@@ -18,7 +18,6 @@ from PySide6.QtCore import Qt, QPointF as P
 import pytest
 from hamcrest import *
 
-from helpers import create_card_with_pixmap
 from mtg_proxy_printer.document_controller.card_actions import ActionAddCard
 from mtg_proxy_printer.document_controller.page_actions import ActionNewPage
 from mtg_proxy_printer.model.document import Document
@@ -26,9 +25,10 @@ from mtg_proxy_printer.page_scene.enums import RenderMode
 from mtg_proxy_printer.units_and_sizes import PageType, unit_registry as ur, Quantity, CardSizes
 from mtg_proxy_printer.page_scene.card_grid import CardGridItem
 
-
+from tests.helpers import create_card_with_pixmap
 ItemDataRole = Qt.ItemDataRole
 mm = ur.mm
+
 
 @pytest.mark.parametrize("page_type, row_spacing, column_spacing, expected", [
     (PageType.REGULAR, 0*mm, 0*mm,
