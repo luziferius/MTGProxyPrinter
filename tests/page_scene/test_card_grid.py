@@ -16,6 +16,7 @@
 from PySide6.QtCore import Qt, QPointF as P
 
 import pytest
+from PySide6.QtGui import QColorConstants
 from hamcrest import *
 
 from mtg_proxy_printer.document_controller.card_actions import ActionAddCard
@@ -24,6 +25,7 @@ from mtg_proxy_printer.model.document import Document
 from mtg_proxy_printer.page_scene.enums import RenderMode
 from mtg_proxy_printer.units_and_sizes import PageType, unit_registry as ur, Quantity, CardSizes
 from mtg_proxy_printer.page_scene.card_grid import CardGridItem
+from mtg_proxy_printer.page_scene.items import NeighborsPresent as NP
 
 from tests.helpers import create_card_with_pixmap
 ItemDataRole = Qt.ItemDataRole
@@ -85,3 +87,37 @@ def test_grid_width(document_3_pages: Document, page: int, column_spacing: Quant
     grid.display_page(document_3_pages.get_current_page_index())
     assert_that(grid.grid_width, is_(equal_to(expected)))
 
+
+@pytest.mark.parametrize("cards, neighbors", [
+    (1, [NP(False, False, False, False)]),
+    (2, [NP(False, False, False, True), NP(False, False, True, False)]),
+    (3, [NP(False, False, False, True), NP(False, False, True, True), NP(False, False, True, False)]),
+
+    (4, [NP(False, True, False, True), NP(False, False, True, True), NP(False, False, True, False),
+         NP(True, False, False, False)]),
+
+    (5, [NP(False, True, False, True), NP(False, True, True, True), NP(False, False, True, False),
+         NP(True, False, False, True), NP(True, False, True, False)]),
+
+    (6, [NP(False, True, False, True), NP(False, True, True, True), NP(False, True, True, False),
+         NP(True, False, False, True), NP(True, False, True, True), NP(True, False, True, False)]),
+
+    (7, [NP(False, True, False, True), NP(False, True, True, True), NP(False, True, True, False),
+         NP(True, True, False, True), NP(True, False, True, True), NP(True, False, True, False),
+         NP(True, False, False, False)]),
+
+    (8, [NP(False, True, False, True), NP(False, True, True, True), NP(False, True, True, False),
+         NP(True, True, False, True), NP(True, True, True, True), NP(True, False, True, False),
+         NP(True, False, False, True), NP(True, False, True, False)]),
+
+    (9, [NP(False, True, False, True), NP(False, True, True, True), NP(False, True, True, False),
+         NP(True, True, False, True), NP(True, True, True, True), NP(True, True, True, False),
+         NP(True, False, False, True), NP(True, False, True, True), NP(True, False, True, False)]),
+])
+def test__has_neighbors(document_light: Document, cards: int, neighbors: list[NP]):
+    grid = CardGridItem(document_light, None, RenderMode.ON_PAPER)
+    card = create_card_with_pixmap("Something", CardSizes.REGULAR, color=QColorConstants.Black)
+    ActionAddCard(card, cards).apply(document_light)
+    column_count = document_light.page_layout.compute_page_column_count(PageType.REGULAR)
+    for index, item, expected in zip(range(cards), grid._card_items, neighbors):
+        assert_that(grid._has_neighbors(item, column_count), is_(equal_to(expected)), f"Broken {index=}")
