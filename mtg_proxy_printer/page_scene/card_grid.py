@@ -118,12 +118,13 @@ class CardGridItem(QGraphicsItemGroup, QGraphicsObject):
         }
         return cut_line_grids
 
-    def draw_card(self, index: QModelIndex):
+    def draw_card(self, index: QModelIndex) -> CardItem:
+        if index.data(ItemDataRole.DisplayRole) is None:  # Card has a QPixmap set
+            raise RuntimeError("Attempted to insert card without image")
         position = self._card_positions[self._page_type][index.row()]
-        if index.data(ItemDataRole.DisplayRole) is not None:  # Card has a QPixmap set
-            card_item = CardItem(index, self.document, self.selection_model, parent=self)
-            card_item.setPos(position)
-            self._card_items.append(card_item)
+        card_item = CardItem(index, self.document, self.selection_model, parent=self)
+        card_item.setPos(position)
+        return card_item
 
     @Slot(PageLayoutSettings)
     def on_page_layout_changed(self, new_layout: PageLayoutSettings):
@@ -148,7 +149,7 @@ class CardGridItem(QGraphicsItemGroup, QGraphicsObject):
         document = self.document
         indices = (document.index(row, 0, index) for row in range(document.rowCount(index)))
         for card_index in indices:
-            self.draw_card(card_index)
+            self._card_items.append(self.draw_card(card_index))
 
     def _compute_grid_positions(self, page_layout: PageLayoutSettings) -> GridPositions:
         positions = {
@@ -200,9 +201,8 @@ class CardGridItem(QGraphicsItemGroup, QGraphicsObject):
             for row in range(top, bottom):
                 logger.debug(f"Card {row} on the current page was replaced, replacing image.")
                 current_item = card_items[row]
-                self.draw_card(top_left.siblingAtRow(row))
                 current_item.setParentItem(None)
-            del card_items[top:bottom]
+                card_items[row] = self.draw_card(top_left.siblingAtRow(row))
         # Editing the Image column only happens when the custom card corner style was toggled.
         elif top_left.column() == PageColumns.Image:
             for row in range(top, bottom):
@@ -225,7 +225,8 @@ class CardGridItem(QGraphicsItemGroup, QGraphicsObject):
         logger.debug(f"Added {inserted_cards} cards to the currently shown page, drawing them.")
 
         for new in range(first, last + 1):
-            self.draw_card(model.index(new, PageColumns.Image, parent))
+            card_item = self.draw_card(model.index(new, PageColumns.Image, parent))
+            self._card_items.insert(new, card_item)
         if needs_reorder:
             logger.debug("Cards added in the middle of the page, re-order existing cards.")
             self._update_card_positions()

@@ -453,3 +453,40 @@ def test_replacing_card_does_not_affect_next_card(page_scene: PageScene):
     rendered = render_scene(page_scene)
     assert_that(rendered.pixelColor(card_1_pos), is_(equal_to(QColorConstants.Cyan)), "Rendering broken")
     assert_that(rendered.pixelColor(card_2_pos), is_(equal_to(QColorConstants.Cyan)), "Rendering broken")
+
+
+def test_replacing_card_does_not_affect_next_card_2(page_scene: PageScene, qtbot: QtBot):
+    """Switching a card printing twice breaks the next card on the page."""
+    document = page_scene.document
+    from PySide6.QtWidgets import QGraphicsView, QApplication
+    from PySide6.QtCore import Qt
+    renderer = QGraphicsView()
+    renderer.setScene(page_scene)
+    renderer.fitInView(page_scene.sceneRect(), Qt.AspectRatioMode.KeepAspectRatio)
+    qtbot.addWidget(renderer)
+    page_scene.display_page(document.get_current_page_index())
+    with qtbot.wait_exposed(renderer):
+        renderer.show()
+    QApplication.processEvents(); QApplication.processEvents()
+    card_1_pos, card_2_pos = _first_2_card_positions(page_scene)
+
+    cyan_card = create_card_with_pixmap("Cyan", color=QColorConstants.Cyan)
+    magenta_card = create_card_with_pixmap("Magenta", color=QColorConstants.Magenta)
+    # Setup: Have 2 copies of a card
+    document.apply(ActionAddCard(cyan_card, 2))
+    QApplication.processEvents(); QApplication.processEvents()
+    rendered = render_scene(page_scene)
+    assert_that(rendered.pixelColor(card_1_pos), is_(equal_to(QColorConstants.Cyan)), "Setup failed")
+    assert_that(rendered.pixelColor(card_2_pos), is_(equal_to(QColorConstants.Cyan)), "Setup failed")
+    # Switch printing of the first card
+    document.apply(ActionReplaceCard(magenta_card, 0, 0))
+    QApplication.processEvents(); QApplication.processEvents()
+    rendered = render_scene(page_scene)
+    assert_that(rendered.pixelColor(card_1_pos), is_(equal_to(QColorConstants.Magenta)), "Setup failed, card not replaced")
+    assert_that(rendered.pixelColor(card_2_pos), is_(equal_to(QColorConstants.Cyan)), "Rendering broken")
+    # This breaks the rendering. The second card disappears completely
+    document.apply(ActionReplaceCard(cyan_card, 0, 0))
+    QApplication.processEvents(); QApplication.processEvents()
+    rendered = render_scene(page_scene)
+    assert_that(rendered.pixelColor(card_1_pos), is_(equal_to(QColorConstants.Cyan)), "Rendering broken")
+    assert_that(rendered.pixelColor(card_2_pos), is_(equal_to(QColorConstants.Cyan)), "Rendering broken")
