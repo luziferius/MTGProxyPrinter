@@ -55,6 +55,7 @@ def page_scene(request, document_light: Document):
 
 
 def render_scene(scene: PageScene) -> QImage:
+    scene.display_page(scene.document.get_current_page_index())
     image = QImage(ceil(scene.width()), ceil(scene.height()), QImage.Format.Format_ARGB32)
     image.fill(QColorConstants.Transparent)
     painter = QPainter(image)
@@ -417,23 +418,24 @@ def test_card_bleed_with_two_cards(page_scene: PageScene, column_spacing: Quanti
     assert_that(rendered.pixelColor(bottom_right + h_13), has_background_color)
 
 
-def test_replacing_card_does_not_affect_next_card(page_scene: PageScene, qtbot: QtBot):
+def _card_origin_with_offset(scene: PageScene) -> QPoint:
+    """Returns the card grid origin, plus a static offset so that coordinates fall into the card area"""
+    return scene._card_grid.scenePos().toPoint() + QPoint(100, 100)
+
+
+def _first_2_card_positions(scene: PageScene) -> tuple[QPoint, QPoint]:
+    # Sample positions somewhere in the card image
+    positions = scene._card_grid._card_positions[scene.document.currently_edited_page.page_type()]
+    origin = _card_origin_with_offset(scene)
+    card_1_pos = origin + positions[0].toPoint()
+    card_2_pos = origin + positions[1].toPoint()
+    return card_1_pos, card_2_pos
+
+
+def test_replacing_card_does_not_affect_next_card(page_scene: PageScene):
     """Test for issue [00acdbaf12]. Switching a card printing breaks the next card on the page."""
     document = page_scene.document
-    from PySide6.QtWidgets import QGraphicsView, QApplication
-    from PySide6.QtCore import Qt
-    renderer = QGraphicsView()
-    renderer.setScene(page_scene)
-    renderer.fitInView(page_scene.sceneRect(), Qt.AspectRatioMode.KeepAspectRatio)
-    qtbot.addWidget(renderer)
-    page_scene.display_page(document.get_current_page_index())
-    with qtbot.wait_exposed(renderer):
-        renderer.show()
-    QApplication.processEvents()
-    # Sample positions somewhere in the card image
-    positions = page_scene._card_grid._card_positions[document.currently_edited_page.page_type()]
-    card_1_pos = positions[0].toPoint() + QPoint(100, 100)
-    card_2_pos = positions[1].toPoint() + QPoint(100, 100)
+    card_1_pos, card_2_pos = _first_2_card_positions(page_scene)
     cyan_card = create_card_with_pixmap("Cyan", color=QColorConstants.Cyan)
     magenta_card = create_card_with_pixmap("Magenta", color=QColorConstants.Magenta)
     # Setup: Have 2 copies of a card
