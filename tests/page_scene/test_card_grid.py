@@ -47,7 +47,7 @@ mm = ur.mm
     (PageType.OVERSIZED, 1*mm, 0*mm,
      [P(0, 0), P(1040, 0), P(0, 1502), P(1040, 1502), ]),
 ])
-def test_vertical_positions(
+def test_positions(
         document_light: Document, page_type: PageType, row_spacing: Quantity, column_spacing: Quantity, expected: list[P]) -> None:
     grid = CardGridItem(document_light, None, RenderMode.ON_PAPER)
     layout = grid.document.page_layout

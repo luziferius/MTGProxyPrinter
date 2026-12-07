@@ -13,8 +13,6 @@
 #  You should have received a copy of the GNU General Public License
 #  along with this program. If not, see <http://www.gnu.org/licenses/>.
 
-
-from collections.abc import Iterable
 import itertools
 from unittest.mock import patch
 from math import ceil
@@ -23,20 +21,19 @@ from hamcrest import *
 import pytest
 
 from pint import Quantity
-from PySide6.QtWidgets import QGraphicsPixmapItem, QGraphicsLineItem
 from PySide6.QtGui import QPalette, QColorConstants, QImage, QColor, QPainter
 from PySide6.QtCore import QPoint
+from pytestqt.qtbot import QtBot
 
 from mtg_proxy_printer.document_controller.replace_card import ActionReplaceCard
-from mtg_proxy_printer.units_and_sizes import PageType, CardSizes, CardSize, unit_registry
+from mtg_proxy_printer.units_and_sizes import PageType, CardSizes, unit_registry
 from mtg_proxy_printer.page_scene.page_scene import PageScene
 from mtg_proxy_printer.page_scene.enums import RenderMode
 from mtg_proxy_printer.document_controller.card_actions import ActionAddCard, ActionRemoveCards
 from mtg_proxy_printer.document_controller.compact_document import ActionCompactDocument
 from mtg_proxy_printer.model.document import Document
 
-from tests.hasgetter import has_getters
-from tests.helpers import close_to_, create_card_with_pixmap
+from tests.helpers import create_card_with_pixmap
 
 PATH_PREFIX = "mtg_proxy_printer.ui.page_renderer.PageScene."
 RenderHint = QPainter.RenderHint
@@ -80,300 +77,6 @@ def test___init__adds_text_items_if_enabled(document_light: Document, render_mod
          patch.object(document_light.page_layout, "document_name", "Non-empty title"):
         scene = PageScene(document_light, render_mode)
     assert_that(scene.text_items, has_length(2))
-
-
-@pytest.mark.parametrize("count", [1, 2, 10])
-@pytest.mark.parametrize("size", CardSizes)
-def test_adding_with_card_to_filled_page_does_not_redraw_page(
-        page_scene: PageScene, size: CardSize, count: int):
-    document = page_scene.document
-    document.apply(ActionAddCard(create_card_with_pixmap("Card", size)))
-    with patch(PATH_PREFIX+"draw_cut_markers") as cut_markers_mock:
-        document.apply(ActionAddCard(create_card_with_pixmap("Card", size), count))
-    cut_markers_mock.assert_not_called()
-    assert_that(
-        page_scene.items(),
-        has_items(*[instance_of(QGraphicsPixmapItem)]*len(document.currently_edited_page))
-    )
-
-
-def test_cut_lines_not_drawn_when_disabled_and_page_empty(page_scene: PageScene):
-    document = page_scene.document
-    document.page_layout.cut_marker_style = "None"
-    document.page_layout_changed.emit(document.page_layout)
-    assert_that(
-        page_scene.items(), not_(has_items(instance_of(QGraphicsLineItem)))
-    )
-    for grid in page_scene._cut_lines_grids:
-        assert_that(grid.isVisible(), is_(False))
-
-
-@pytest.mark.parametrize("cut_marker_style", ["Solid", "Dots", "Dashes"])
-@pytest.mark.parametrize("row_spacing", [0*mm, 1*mm])
-@pytest.mark.parametrize("column_spacing", [0*mm, 1*mm])
-# TODO: Parameter for cut helper width
-def test_cut_lines_bounding_rects_cross_entire_page(
-        page_scene: PageScene, row_spacing: Quantity, column_spacing: Quantity, cut_marker_style: str):
-    layout = page_scene.document.page_layout
-    layout.row_spacing = row_spacing
-    layout.column_spacing = column_spacing
-    layout.cut_marker_style = cut_marker_style
-    page_scene.document.page_layout_changed.emit(layout)
-    page_width, page_height = page_scene.width(), page_scene.height()
-    for index, grid in enumerate(page_scene._cut_lines_grids):
-        rect = grid.boundingRect()
-        assert_that(rect, any_of(
-            has_getters(width=0, height=close_to_(page_height)),
-            has_getters(width=close_to_(page_width), height=0),
-        ), f"Unexpected cut line bounding box at {index=}, {grid.boundingRect()=}")
-
-
-@pytest.mark.parametrize("page_type, spacing, margins, flags, expected_y", [
-    (PageType.UNDETERMINED, 0, 0, RenderMode(0), [194, 1234, 2274, 3314]),
-    (PageType.UNDETERMINED, 0, 5, RenderMode(0), [194, 1234, 2274, 3314]),
-    (PageType.REGULAR, 0, 0, RenderMode(0), [194, 1234, 2274, 3314]),
-    (PageType.REGULAR, 0, 5, RenderMode(0), [194, 1234, 2274, 3314]),
-    (PageType.OVERSIZED, 0, 0, RenderMode(0), [264, 1754, 3244]),
-    (PageType.OVERSIZED, 0, 5, RenderMode(0), [264, 1754, 3244]),
-
-    (PageType.UNDETERMINED, 0, 0, RenderMode.IMPLICIT_MARGINS, [194, 1234, 2274, 3314]),
-    (PageType.UNDETERMINED, 0, 5, RenderMode.IMPLICIT_MARGINS, [135, 1175, 2215, 3255]),
-    (PageType.REGULAR, 0, 0, RenderMode.IMPLICIT_MARGINS, [194, 1234, 2274, 3314]),
-    (PageType.REGULAR, 0, 5, RenderMode.IMPLICIT_MARGINS, [135, 1175, 2215, 3255]),
-    (PageType.OVERSIZED, 0, 0, RenderMode.IMPLICIT_MARGINS, [264, 1754, 3244]),
-    (PageType.OVERSIZED, 0, 5, RenderMode.IMPLICIT_MARGINS, [205, 1695, 3185]),
-
-    (PageType.UNDETERMINED, 1, 0, RenderMode(0), [182, 1222, 1234, 2274, 2286, 3326]),
-    (PageType.UNDETERMINED, 1, 5, RenderMode(0), [182, 1222, 1234, 2274, 2286, 3326]),
-    (PageType.REGULAR, 1, 0, RenderMode(0), [182, 1222, 1234, 2274, 2286, 3326]),
-    (PageType.REGULAR, 1, 5, RenderMode(0), [182, 1222, 1234, 2274, 2286, 3326]),
-    (PageType.OVERSIZED, 1, 0, RenderMode(0), [258, 1748, 1760, 3250]),
-    (PageType.OVERSIZED, 1, 5, RenderMode(0), [258, 1748, 1760, 3250]),
-    
-    (PageType.UNDETERMINED, 1, 0, RenderMode.IMPLICIT_MARGINS, [182, 1222, 1234, 2274, 2286, 3326]),
-    (PageType.UNDETERMINED, 1, 5, RenderMode.IMPLICIT_MARGINS, [123, 1163, 1175, 2215, 2227, 3267]),
-    (PageType.REGULAR, 1, 0, RenderMode.IMPLICIT_MARGINS, [182, 1222, 1234, 2274, 2286, 3326]),
-    (PageType.REGULAR, 1, 5, RenderMode.IMPLICIT_MARGINS, [123, 1163, 1175, 2215, 2227, 3267]),
-    (PageType.OVERSIZED, 1, 0, RenderMode.IMPLICIT_MARGINS, [258, 1748, 1760, 3250]),
-    (PageType.OVERSIZED, 1, 5, RenderMode.IMPLICIT_MARGINS, [199, 1689, 1701, 3191]),
-
-    # Large top margin, pushing the images down.
-    # With implicit margins, the first element would otherwise have negative coordinates and gets truncated
-    (PageType.UNDETERMINED, 0, 17, RenderMode(0), [201, 1241, 2281, 3321]),
-    (PageType.UNDETERMINED, 1, 17, RenderMode(0), [201, 1241, 1253, 2293, 2305, 3345]),
-    (PageType.REGULAR, 0, 17, RenderMode(0), [201, 1241, 2281, 3321]),
-    (PageType.REGULAR, 1, 17, RenderMode(0), [201, 1241, 1253, 2293, 2305, 3345]),
-    (PageType.OVERSIZED, 0, 23, RenderMode(0), [272, 1762, 3252]),
-    (PageType.OVERSIZED, 1, 23, RenderMode(0), [272, 1762, 1774, 3264]),
-    (PageType.UNDETERMINED, 0, 17, RenderMode.IMPLICIT_MARGINS, [0, 1040, 2080, 3120]),
-    (PageType.UNDETERMINED, 1, 17, RenderMode.IMPLICIT_MARGINS, [0, 1040, 1052, 2092, 2104, 3144]),
-    (PageType.REGULAR, 0, 17, RenderMode.IMPLICIT_MARGINS, [0, 1040, 2080, 3120]),
-    (PageType.REGULAR, 1, 17, RenderMode.IMPLICIT_MARGINS, [0, 1040, 1052, 2092, 2104, 3144]),
-    (PageType.OVERSIZED, 0, 23, RenderMode.IMPLICIT_MARGINS, [0, 1490, 2980]),
-    (PageType.OVERSIZED, 1, 23, RenderMode.IMPLICIT_MARGINS, [0, 1490, 1502, 2992]),
-    # TODO: Add cases for large bottom margin, pushing images up
-])
-def test_horizontal_cut_line_locations_when_enabled(
-        page_scene: PageScene,
-        page_type: PageType, spacing: int, margins: int, flags: RenderMode, expected_y: list):
-    page_scene.render_mode |= flags
-    document = page_scene.document
-    document.page_layout.margin_top = margins*mm
-    document.page_layout.margin_bottom = 0*mm
-    document.page_layout.row_spacing = spacing*mm
-    document.page_layout.cut_marker_style = "Solid"
-    document.page_layout_changed.emit(document.page_layout)
-    assert_that(
-        document.page_layout.compute_page_card_capacity(page_type), is_in((4, 9)),
-        "Test setup failed! Margins caused unexpected capacity decrease"
-    )
-    if page_type is not PageType.UNDETERMINED:
-        card_size = CardSizes.for_page_type(page_type)
-        document.apply(ActionAddCard(create_card_with_pixmap("Card", card_size)))
-    pytest.fail("Needs new validation code")
-
-
-@pytest.mark.parametrize("page_type, spacing, margins, flags, expected_x", [
-    (PageType.UNDETERMINED, 0, 0, RenderMode(0), [122.5, 867.5, 1612.5, 2357.5]),
-    (PageType.UNDETERMINED, 0, 5, RenderMode(0), [122.5, 867.5, 1612.5, 2357.5]),
-    (PageType.REGULAR, 0, 0, RenderMode(0), [122.5, 867.5, 1612.5, 2357.5]),
-    (PageType.REGULAR, 0, 5, RenderMode(0), [122.5, 867.5, 1612.5, 2357.5]),
-    (PageType.OVERSIZED, 0, 0, RenderMode(0), [200, 1240, 2280]),
-    (PageType.OVERSIZED, 0, 5, RenderMode(0), [200, 1240, 2280]),
-    
-    (PageType.UNDETERMINED, 0, 0, RenderMode.IMPLICIT_MARGINS, [122.5, 867.5, 1612.5, 2357.5]),
-    (PageType.UNDETERMINED, 0, 5, RenderMode.IMPLICIT_MARGINS, [63.5, 808.5, 1553.5, 2298.5]),
-    (PageType.REGULAR, 0, 0, RenderMode.IMPLICIT_MARGINS, [122.5, 867.5, 1612.5, 2357.5]),
-    (PageType.REGULAR, 0, 5, RenderMode.IMPLICIT_MARGINS, [63.5, 808.5, 1553.5, 2298.5]),
-    (PageType.OVERSIZED, 0, 0, RenderMode.IMPLICIT_MARGINS, [200, 1240, 2280]),
-    (PageType.OVERSIZED, 0, 5, RenderMode.IMPLICIT_MARGINS, [141, 1181, 2221]),
-
-    (PageType.UNDETERMINED, 1, 0, RenderMode(0), [110.5, 855.5, 867.5, 1612.5, 1624.5, 2369.5]),
-    (PageType.UNDETERMINED, 1, 5, RenderMode(0), [110.5, 855.5, 867.5, 1612.5, 1624.5, 2369.5]),
-    (PageType.REGULAR, 1, 0, RenderMode(0), [110.5, 855.5, 867.5, 1612.5, 1624.5, 2369.5]),
-    (PageType.REGULAR, 1, 5, RenderMode(0), [110.5, 855.5, 867.5, 1612.5, 1624.5, 2369.5]),
-    (PageType.OVERSIZED, 1, 0, RenderMode(0), [194, 1234, 1246, 2286]),
-    (PageType.OVERSIZED, 1, 5, RenderMode(0), [194, 1234, 1246, 2286]),
-
-    (PageType.UNDETERMINED, 1, 0, RenderMode.IMPLICIT_MARGINS, [110.5, 855.5, 867.5, 1612.5, 1624.5, 2369.5]),
-    (PageType.UNDETERMINED, 1, 5, RenderMode.IMPLICIT_MARGINS, [51.5, 796.5, 808.5, 1553.5, 1565.5, 2310.5]),
-    (PageType.REGULAR, 1, 0, RenderMode.IMPLICIT_MARGINS, [110.5, 855.5, 867.5, 1612.5, 1624.5, 2369.5]),
-    (PageType.REGULAR, 1, 5, RenderMode.IMPLICIT_MARGINS, [51.5, 796.5, 808.5, 1553.5, 1565.5, 2310.5]),
-    (PageType.OVERSIZED, 1, 0, RenderMode.IMPLICIT_MARGINS, [194, 1234, 1246, 2286]),
-    (PageType.OVERSIZED, 1, 5, RenderMode.IMPLICIT_MARGINS, [135, 1175, 1187, 2227]),
-    # Large left margin, pushing the images to the right.
-    # With implicit margins, the first element would otherwise have negative coordinates and gets truncated
-    (PageType.UNDETERMINED, 0, 17, RenderMode(0), [201, 946, 1691, 2436]),
-    (PageType.UNDETERMINED, 1, 17, RenderMode(0), [201, 946, 958, 1703, 1715, 2460]),
-    (PageType.REGULAR, 0, 17, RenderMode(0), [201, 946, 1691, 2436]),
-    (PageType.REGULAR, 1, 17, RenderMode(0), [201, 946, 958, 1703, 1715, 2460]),
-    (PageType.OVERSIZED, 0, 23, RenderMode(0), [272, 1312, 2352]),
-    (PageType.OVERSIZED, 1, 23, RenderMode(0), [272, 1312, 1324, 2364]),
-    (PageType.UNDETERMINED, 0, 17, RenderMode.IMPLICIT_MARGINS, [0, 745, 1490, 2235]),
-    (PageType.UNDETERMINED, 1, 17, RenderMode.IMPLICIT_MARGINS, [0, 745, 757, 1502, 1514, 2259]),
-    (PageType.REGULAR, 0, 17, RenderMode.IMPLICIT_MARGINS, [0, 745, 1490, 2235]),
-    (PageType.REGULAR, 1, 17, RenderMode.IMPLICIT_MARGINS, [0, 745, 757, 1502, 1514, 2259]),
-    (PageType.OVERSIZED, 0, 23, RenderMode.IMPLICIT_MARGINS, [0, 1040, 2080]),
-    (PageType.OVERSIZED, 1, 23, RenderMode.IMPLICIT_MARGINS, [0, 1040, 1052, 2092]),
-    # TODO: Add cases for large right margins pushing images to the left
-])
-def test_vertical_cut_line_locations_when_enabled(
-        page_scene: PageScene,
-        page_type: PageType, spacing: int, margins: int, flags: RenderMode, expected_x: list[float]):
-    page_scene.render_mode |= flags
-    document = page_scene.document
-    document.page_layout.margin_left = margins*mm
-    document.page_layout.margin_right = 0*mm
-    document.page_layout.column_spacing = spacing*mm
-    document.page_layout.cut_marker_style = "Solid"
-    document.page_layout_changed.emit(document.page_layout)
-    assert_that(
-        document.page_layout.compute_page_card_capacity(page_type), is_in((4, 9)),
-        "Test setup failed! Margins caused unexpected capacity decrease"
-    )
-    if page_type is not PageType.UNDETERMINED:
-        card_size = CardSizes.for_page_type(page_type)
-        document.apply(ActionAddCard(create_card_with_pixmap("Card", card_size)))
-    pytest.fail("Needs new validation code")
-
-
-
-@pytest.mark.parametrize("page_type, spacing, margin, flags, expected_x", [
-    (PageType.REGULAR, 0, 0, RenderMode(0), [122.5, 867.5, 1612.5]),
-    (PageType.REGULAR, 0, 5, RenderMode(0), [122.5, 867.5, 1612.5]),
-    (PageType.OVERSIZED, 0, 0, RenderMode(0), [200, 1240]),
-    (PageType.OVERSIZED, 0, 5, RenderMode(0), [200, 1240]),
-    
-    (PageType.REGULAR, 1, 0, RenderMode(0), [110.5, 867.5, 1624.5]),
-    (PageType.REGULAR, 1, 5, RenderMode(0), [110.5, 867.5, 1624.5]),
-    (PageType.OVERSIZED, 1, 0, RenderMode(0), [194, 1246]),
-    (PageType.OVERSIZED, 1, 5, RenderMode(0), [194, 1246]),
-
-    (PageType.REGULAR, 0, 0, RenderMode.IMPLICIT_MARGINS, [122.5, 867.5, 1612.5]),
-    (PageType.REGULAR, 0, 5, RenderMode.IMPLICIT_MARGINS, [63.5, 808.5, 1553.5]),
-    (PageType.OVERSIZED, 0, 0, RenderMode.IMPLICIT_MARGINS, [200, 1240]),
-    (PageType.OVERSIZED, 0, 5, RenderMode.IMPLICIT_MARGINS, [141, 1181]),
-
-    (PageType.REGULAR, 1, 0, RenderMode.IMPLICIT_MARGINS, [110.5, 867.5, 1624.5]),
-    (PageType.REGULAR, 1, 5, RenderMode.IMPLICIT_MARGINS, [51.5, 808.5, 1565.5]),
-    (PageType.OVERSIZED, 1, 0, RenderMode.IMPLICIT_MARGINS, [194, 1246]),
-    (PageType.OVERSIZED, 1, 5, RenderMode.IMPLICIT_MARGINS, [135, 1187]),
-
-    # Large left margin, pushing the images to the right.
-    # With implicit margins, the first element would otherwise have negative coordinates and gets truncated
-    (PageType.UNDETERMINED, 0, 17, RenderMode(0), [201, 946, 1691]),
-    (PageType.UNDETERMINED, 1, 17, RenderMode(0), [201, 958, 1715]),
-    (PageType.REGULAR, 0, 17, RenderMode(0), [201, 946, 1691]),
-    (PageType.REGULAR, 1, 17, RenderMode(0), [201, 958, 1715]),
-    (PageType.OVERSIZED, 0, 23, RenderMode(0), [272, 1312]),
-    (PageType.OVERSIZED, 1, 23, RenderMode(0), [272, 1324]),
-    (PageType.UNDETERMINED, 0, 17, RenderMode.IMPLICIT_MARGINS, [0, 745, 1490]),
-    (PageType.UNDETERMINED, 1, 17, RenderMode.IMPLICIT_MARGINS, [0, 757, 1514]),
-    (PageType.REGULAR, 0, 17, RenderMode.IMPLICIT_MARGINS, [0, 745, 1490]),
-    (PageType.REGULAR, 1, 17, RenderMode.IMPLICIT_MARGINS, [0, 757, 1514]),
-    (PageType.OVERSIZED, 0, 23, RenderMode.IMPLICIT_MARGINS, [0, 1040]),
-    (PageType.OVERSIZED, 1, 23, RenderMode.IMPLICIT_MARGINS, [0, 1052]),
-    # TODO: Add cases for large right margins pushing images to the left
-])
-def test__compute_position_for_image_x(
-        page_scene: PageScene,
-        page_type: PageType, spacing: int, margin: int, flags: RenderMode, expected_x: list[int]):
-    page_scene.render_mode |= flags
-    document = page_scene.document
-    document.page_layout.column_spacing = spacing*mm
-    document.page_layout.margin_left = margin*mm
-    document.page_layout.margin_right = 0*mm
-    document.page_layout_changed.emit(document.page_layout)
-    page_capacity = document.page_layout.compute_page_card_capacity(page_type)
-    row_count = document.page_layout.compute_page_row_count(page_type)
-    card = create_card_with_pixmap("Something", CardSizes.for_page_type(page_type))
-    document.apply(ActionAddCard(card, 1))
-    x_coordinates = [page_scene._compute_position_for_image(index, page_type).x() for index in range(page_capacity)]
-    assert_that(
-        x_coordinates, contains_exactly(*[close_to_(x) for x in expected_x]*row_count),
-        f"Unexpected values: {x_coordinates}"
-    )
-
-
-def elementwise_repeat(items: Iterable, times: int) -> list:
-    duplicates = (itertools.repeat(item, times) for item in items)
-    return list(itertools.chain.from_iterable(duplicates))
-
-
-@pytest.mark.parametrize("page_type, spacing, margin, flags, expected_y", [
-    (PageType.REGULAR, 0, 0, RenderMode(0), [194, 1234, 2274]),
-    (PageType.REGULAR, 0, 5, RenderMode(0), [194, 1234, 2274]),
-    (PageType.OVERSIZED, 0, 0, RenderMode(0), [264, 1754]),
-    (PageType.OVERSIZED, 0, 5, RenderMode(0), [264, 1754]),
-
-    (PageType.REGULAR, 1, 0, RenderMode(0), [182, 1234, 2286]),
-    (PageType.REGULAR, 1, 5, RenderMode(0), [182, 1234, 2286]),
-    (PageType.OVERSIZED, 1, 0, RenderMode(0), [258, 1760]),
-    (PageType.OVERSIZED, 1, 5, RenderMode(0), [258, 1760]),
-
-    (PageType.REGULAR, 0, 0, RenderMode.IMPLICIT_MARGINS, [194, 1234, 2274]),
-    (PageType.REGULAR, 0, 5, RenderMode.IMPLICIT_MARGINS, [135, 1175, 2215]),
-    (PageType.OVERSIZED, 0, 0, RenderMode.IMPLICIT_MARGINS, [264, 1754]),
-    (PageType.OVERSIZED, 0, 5, RenderMode.IMPLICIT_MARGINS, [205, 1695]),
-
-    (PageType.REGULAR, 1, 0, RenderMode.IMPLICIT_MARGINS, [182, 1234, 2286]),
-    (PageType.REGULAR, 1, 5, RenderMode.IMPLICIT_MARGINS, [123, 1175, 2227]),
-    (PageType.OVERSIZED, 1, 0, RenderMode.IMPLICIT_MARGINS, [258, 1760]),
-    (PageType.OVERSIZED, 1, 5, RenderMode.IMPLICIT_MARGINS, [199, 1701]),
-
-    # Large top margin, pushing the images down.
-    # With implicit margins, the first element would otherwise have negative coordinates and gets truncated
-    (PageType.UNDETERMINED, 0, 17, RenderMode(0), [201, 1241, 2281]),
-    (PageType.UNDETERMINED, 1, 17, RenderMode(0), [201, 1253, 2305]),
-    (PageType.REGULAR, 0, 17, RenderMode(0), [201, 1241, 2281]),
-    (PageType.REGULAR, 1, 17, RenderMode(0), [201, 1253, 2305]),
-    (PageType.OVERSIZED, 0, 23, RenderMode(0), [272, 1762]),
-    (PageType.OVERSIZED, 1, 23, RenderMode(0), [272, 1774]),
-    (PageType.UNDETERMINED, 0, 17, RenderMode.IMPLICIT_MARGINS, [0, 1040, 2080]),
-    (PageType.UNDETERMINED, 1, 17, RenderMode.IMPLICIT_MARGINS, [0, 1052, 2104]),
-    (PageType.REGULAR, 0, 17, RenderMode.IMPLICIT_MARGINS, [0, 1040, 2080]),
-    (PageType.REGULAR, 1, 17, RenderMode.IMPLICIT_MARGINS, [0, 1052, 2104]),
-    (PageType.OVERSIZED, 0, 23, RenderMode.IMPLICIT_MARGINS, [0, 1490]),
-    (PageType.OVERSIZED, 1, 23, RenderMode.IMPLICIT_MARGINS, [0, 1502]),
-])
-def test__compute_position_for_image_y(
-        page_scene: PageScene,
-        page_type: PageType, spacing: int, margin: int, flags: RenderMode, expected_y: list[int]):
-    page_scene.render_mode |= flags
-    document = page_scene.document
-    document.page_layout.row_spacing = spacing*mm
-    document.page_layout.margin_top = margin*mm
-    document.page_layout.margin_bottom = 0*mm
-    document.page_layout_changed.emit(document.page_layout)
-    page_capacity = document.page_layout.compute_page_card_capacity(page_type)
-    column_count = document.page_layout.compute_page_column_count(page_type)
-    card = create_card_with_pixmap("Something", CardSizes.for_page_type(page_type))
-    document.apply(ActionAddCard(card, 1))
-    y_coordinates = [page_scene._compute_position_for_image(index, page_type).y() for index in range(page_capacity)]
-    assert_that(
-        y_coordinates, contains_exactly(*elementwise_repeat([close_to_(y) for y in expected_y], column_count)),
-        f"Unexpected values: {y_coordinates}"
-    )
 
 
 @pytest.mark.parametrize("removed_range", [range(1), range(2), range(1, 3), range(9)])
@@ -714,12 +417,23 @@ def test_card_bleed_with_two_cards(page_scene: PageScene, column_spacing: Quanti
     assert_that(rendered.pixelColor(bottom_right + h_13), has_background_color)
 
 
-def test_replacing_card_does_not_affect_next_card(page_scene: PageScene):
+def test_replacing_card_does_not_affect_next_card(page_scene: PageScene, qtbot: QtBot):
     """Test for issue [00acdbaf12]. Switching a card printing breaks the next card on the page."""
     document = page_scene.document
+    from PySide6.QtWidgets import QGraphicsView, QApplication
+    from PySide6.QtCore import Qt
+    renderer = QGraphicsView()
+    renderer.setScene(page_scene)
+    renderer.fitInView(page_scene.sceneRect(), Qt.AspectRatioMode.KeepAspectRatio)
+    qtbot.addWidget(renderer)
+    page_scene.display_page(document.get_current_page_index())
+    with qtbot.wait_exposed(renderer):
+        renderer.show()
+    QApplication.processEvents()
     # Sample positions somewhere in the card image
-    card_1_pos = page_scene._compute_position_for_image(0, PageType.REGULAR).toPoint() + QPoint(100, 100)
-    card_2_pos = page_scene._compute_position_for_image(1, PageType.REGULAR).toPoint() + QPoint(100, 100)
+    positions = page_scene._card_grid._card_positions[document.currently_edited_page.page_type()]
+    card_1_pos = positions[0].toPoint() + QPoint(100, 100)
+    card_2_pos = positions[1].toPoint() + QPoint(100, 100)
     cyan_card = create_card_with_pixmap("Cyan", color=QColorConstants.Cyan)
     magenta_card = create_card_with_pixmap("Magenta", color=QColorConstants.Magenta)
     # Setup: Have 2 copies of a card
