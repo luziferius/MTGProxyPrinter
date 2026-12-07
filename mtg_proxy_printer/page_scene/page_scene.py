@@ -149,6 +149,7 @@ class PageScene(QGraphicsScene):
         self.selected_page = self._card_grid.selected_page = selected_page
         self._card_grid.display_page(selected_page)
         if self._is_valid_page_index(selected_page):
+            self._update_card_grid_position()
             self._update_page_number_text()
             self._update_page_text_x()
             self._update_page_text_y()
@@ -291,12 +292,14 @@ class PageScene(QGraphicsScene):
         if not parent.isValid():
             # Page inserted. Update the page number text, as it contains the total number of pages
             self._update_page_number_text()
+        self._update_card_grid_position()
 
     @Slot(QModelIndex)
     def on_rows_removed(self, parent: QModelIndex):
         if not parent.isValid():
             # Page removed. Update the page number text, as it contains the total number of pages
             self._update_page_number_text()
+        self._update_card_grid_position()
 
     @Slot(QModelIndex, int, int)
     def on_rows_about_to_be_removed(self, parent: QModelIndex, first: int, last: int):

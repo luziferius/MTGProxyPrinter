@@ -29,6 +29,7 @@ from mtg_proxy_printer.document_controller.replace_card import ActionReplaceCard
 from mtg_proxy_printer.units_and_sizes import PageType, CardSizes, unit_registry
 from mtg_proxy_printer.page_scene.page_scene import PageScene
 from mtg_proxy_printer.page_scene.enums import RenderMode
+from mtg_proxy_printer.document_controller.page_actions import ActionNewPage
 from mtg_proxy_printer.document_controller.card_actions import ActionAddCard, ActionRemoveCards
 from mtg_proxy_printer.document_controller.compact_document import ActionCompactDocument
 from mtg_proxy_printer.model.document import Document
@@ -52,6 +53,16 @@ def page_scene(request, document_light: Document):
          patch.object(document_light.page_layout, "document_name", "Non-empty title" if enable_text_items else ""):
         scene = PageScene(document_light, render_mode)
         yield scene
+
+
+@pytest.fixture()
+def page_scene_document_3_pages(page_scene: PageScene) -> PageScene:
+    document = page_scene.document
+    ActionNewPage(0, count=2, content=[
+        [create_card_with_pixmap("Regular", CardSizes.REGULAR)],
+        [create_card_with_pixmap("Oversized", CardSizes.OVERSIZED)]
+    ]).apply(document)
+    return page_scene
 
 
 def render_scene(scene: PageScene) -> QImage:
@@ -490,3 +501,16 @@ def test_replacing_card_does_not_affect_next_card_2(page_scene: PageScene, qtbot
     rendered = render_scene(page_scene)
     assert_that(rendered.pixelColor(card_1_pos), is_(equal_to(QColorConstants.Cyan)), "Rendering broken")
     assert_that(rendered.pixelColor(card_2_pos), is_(equal_to(QColorConstants.Cyan)), "Rendering broken")
+
+
+@pytest.mark.parametrize("page", [0, 1, 2])
+def test_grid_centering(page_scene_document_3_pages: PageScene, page: int):
+    scene = page_scene_document_3_pages
+    document = scene.document
+    document.set_currently_edited_page(document.pages[page])
+    grid = scene._card_grid
+    assert_that(
+        grid.x()+grid.grid_width/2,
+        is_(close_to(scene.width()/2, 0.5)),
+        "Grid not centered."
+    )
