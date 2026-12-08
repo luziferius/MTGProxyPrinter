@@ -37,7 +37,7 @@ import tempfile
 import xml.etree.ElementTree as ET
 
 from PySide6.QtCore import QDir, QEvent, QObject, Signal, Slot, Qt
-from PySide6.QtGui import QColor, QIcon, QPalette
+from PySide6.QtGui import QIcon, QPalette
 from PySide6.QtWidgets import QApplication
 
 import mtg_proxy_printer
