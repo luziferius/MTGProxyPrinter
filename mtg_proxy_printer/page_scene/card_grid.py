@@ -139,9 +139,9 @@ class CardGridItem(QGraphicsItemGroup, QGraphicsObject):
 
     def _update_card_positions(self):
         positions = self._card_positions[self._page_type]
-        for card in self._card_items:
-            index = card.index.row()
-            card.setPos(positions[index])
+        self._card_items.sort(key=lambda item: item.index.row())
+        for row, card in enumerate(self._card_items):
+            card.setPos(positions[row])
 
     def display_page(self, index: QPersistentModelIndex):
         self.selected_page = index
